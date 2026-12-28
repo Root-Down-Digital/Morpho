@@ -1,0 +1,8 @@
+Sources:
+inserting the same finding twice stores only one row (idempotent upsert) | core/db.py:141
+dedup key is (engagement_id, type, target_addr, description) via unique index | core/db.py:60
+get_findings returns rows ordered by severity rank critical->info | core/db.py:200
+findings table carries confidence, cwe, cvss_score columns | core/db.py:80
+insert_finding writes confidence/cwe/cvss_score from the Finding | core/db.py:150
+init_db migrates a legacy findings table: adds columns, collapses duplicates, creates unique index | core/db.py:40
+Finding dataclass accepts confidence/cwe/cvss_score and validates confidence | core/models.py:60

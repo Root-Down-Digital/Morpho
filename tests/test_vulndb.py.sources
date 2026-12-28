@@ -1,0 +1,10 @@
+Sources:
+0x2A06 writable yields only "Alert Level Write (Find Me)" at medium severity | core/vulndb.py:156
+0x2A06 must never produce an OTA/DFU critical finding (mislabeled entry removed) | core/vulndb.py:209
+genuine vendor OTA/DFU UUID 0xFE59 writable yields a critical OTA finding | core/vulndb.py:225
+match_ble_char adds a critical OTA/DFU VulnMatch for _OTA_DFU_UUIDS with write props | core/vulndb.py:737
+0x2A06 with only read property yields no match (risky_props requires write) | core/vulndb.py:727
+match_ble_service("1812") returns a critical finding | core/vulndb.py:37
+match_key_size flags CVE-2019-9506 only when key_size < 16 | core/vulndb.py:242
+match_pairing appends CVE-2020-26558 when legacy and not sc | core/vulndb.py:267
+VulnMatch has a cwe attribute (field added in this change) | core/vulndb.py:31

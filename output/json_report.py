@@ -13,6 +13,7 @@ from pathlib import Path
 
 from core.db import get_targets, get_findings, get_connections
 from core.logger import get_logger
+from core.triage import enrich
 import config
 
 log = get_logger("json_report")
@@ -47,16 +48,7 @@ def generate(engagement_id: str, name: str, location: str) -> Path | None:
             **sev_counts,
         },
         "findings": [
-            {
-                "type": f.get("type"),
-                "severity": f.get("severity"),
-                "target_addr": f.get("target_addr"),
-                "description": f.get("description"),
-                "remediation": f.get("remediation"),
-                "pcap_path": f.get("pcap_path"),
-                "timestamp": f.get("timestamp"),
-                "evidence": _parse_json_field(f.get("evidence")),
-            }
+            _finding_entry(f)
             for f in sorted(
                 findings,
                 key=lambda x: _SEV_ORDER.index(x["severity"])
@@ -104,6 +96,26 @@ def generate(engagement_id: str, name: str, location: str) -> Path | None:
     )
     log.info(f"JSON report written to {report_path}")
     return report_path
+
+
+def _finding_entry(f: dict) -> dict:
+    meta = enrich(f)
+    return {
+        "type": f.get("type"),
+        "severity": f.get("severity"),
+        "confidence": f.get("confidence") or meta["confidence"],
+        "cve": meta["cve"],
+        "cwe": f.get("cwe") or meta["cwe"],
+        "cvss_score": f["cvss_score"] if f.get("cvss_score") is not None else meta["cvss_score"],
+        "cvss_nominal": f.get("cvss_score") is None,
+        "cvss_band": meta["cvss_band"],
+        "target_addr": f.get("target_addr"),
+        "description": f.get("description"),
+        "remediation": f.get("remediation"),
+        "pcap_path": f.get("pcap_path"),
+        "timestamp": f.get("timestamp"),
+        "evidence": _parse_json_field(f.get("evidence")),
+    }
 
 
 def _parse_json_field(value) -> object:

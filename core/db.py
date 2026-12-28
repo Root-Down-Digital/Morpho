@@ -76,10 +76,40 @@ def init_db() -> None:
             remediation     TEXT,
             evidence        TEXT,   -- JSON
             pcap_path       TEXT,
-            timestamp       TEXT
+            timestamp       TEXT,
+            confidence      TEXT,   -- confirmed|likely|potential
+            cwe             TEXT,
+            cvss_score      REAL
         );
         """)
+        _migrate_findings(conn)
     log.info(f"Database ready: {config.DB_PATH}")
+
+
+def _migrate_findings(conn: sqlite3.Connection) -> None:
+    """Bring an existing findings table up to the current schema.
+
+    - adds the confidence/cwe/cvss_score columns if missing
+    - removes duplicate rows (same engagement/type/target/description), keeping
+      the earliest, so the uniqueness index can be created
+    - creates the uniqueness index that makes insert_finding idempotent
+    """
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(findings)")}
+    for col, decl in (("confidence", "TEXT"), ("cwe", "TEXT"), ("cvss_score", "REAL")):
+        if col not in existing:
+            conn.execute(f"ALTER TABLE findings ADD COLUMN {col} {decl}")
+
+    conn.execute("""
+        DELETE FROM findings
+        WHERE id NOT IN (
+            SELECT MIN(id) FROM findings
+            GROUP BY engagement_id, type, target_addr, description
+        )
+    """)
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_findings_unique
+        ON findings (engagement_id, type, target_addr, description)
+    """)
 
 
 def upsert_engagement(eng_id: str, name: str, location: str, notes: str = "") -> None:
@@ -143,13 +173,24 @@ def insert_finding(f: Finding) -> None:
         conn.execute("""
             INSERT INTO findings
                 (engagement_id, type, severity, target_addr,
-                 description, remediation, evidence, pcap_path, timestamp)
-            VALUES (?,?,?,?,?,?,?,?,?)
+                 description, remediation, evidence, pcap_path, timestamp,
+                 confidence, cwe, cvss_score)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(engagement_id, type, target_addr, description) DO UPDATE SET
+                severity    = excluded.severity,
+                remediation = excluded.remediation,
+                evidence    = excluded.evidence,
+                pcap_path   = COALESCE(excluded.pcap_path, findings.pcap_path),
+                timestamp   = excluded.timestamp,
+                confidence  = excluded.confidence,
+                cwe         = excluded.cwe,
+                cvss_score  = excluded.cvss_score
         """, (
             f.engagement_id, f.type, f.severity, f.target_addr,
             f.description, f.remediation,
             json.dumps(f.evidence), f.pcap_path,
-            f.timestamp.isoformat()
+            f.timestamp.isoformat(),
+            f.confidence, f.cwe, f.cvss_score,
         ))
 
 
@@ -174,7 +215,17 @@ def get_connections(engagement_id: str) -> list[dict]:
 def get_findings(engagement_id: str) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT * FROM findings WHERE engagement_id=? ORDER BY severity",
+            """
+            SELECT * FROM findings WHERE engagement_id=?
+            ORDER BY CASE severity
+                WHEN 'critical' THEN 0
+                WHEN 'high'     THEN 1
+                WHEN 'medium'   THEN 2
+                WHEN 'low'      THEN 3
+                WHEN 'info'     THEN 4
+                ELSE 5
+            END, timestamp
+            """,
             (engagement_id,)
         ).fetchall()
     return [dict(r) for r in rows]

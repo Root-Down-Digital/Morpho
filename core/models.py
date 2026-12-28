@@ -68,9 +68,15 @@ class Finding:
     pcap_path:      Optional[str]  = None
     timestamp:      datetime        = field(default_factory=datetime.utcnow)
     engagement_id:  Optional[str]  = None
+    confidence:     Optional[str]  = None   # confirmed|likely|potential; triage derives if None
+    cwe:            Optional[str]  = None    # e.g. "CWE-306"; triage derives if None
+    cvss_score:     Optional[float] = None   # authoritative base score if a stage sets one
 
     SEVERITIES = ("critical", "high", "medium", "low", "info")
+    CONFIDENCES = ("confirmed", "likely", "potential")
 
     def __post_init__(self):
         if self.severity not in self.SEVERITIES:
             raise ValueError(f"severity must be one of {self.SEVERITIES}")
+        if self.confidence is not None and self.confidence not in self.CONFIDENCES:
+            raise ValueError(f"confidence must be one of {self.CONFIDENCES}")

@@ -28,6 +28,7 @@ class VulnMatch:
     remediation: str           # actionable fix
     references:  tuple[str, ...] = ()  # URLs / paper titles
     tags:        tuple[str, ...] = ()  # e.g. ("ble", "link-layer", "crypto")
+    cwe:         str             = ""  # e.g. "CWE-306" (optional; triage derives one if empty)
 
 
 # ── BLE service-level vulnerabilities ─────────────────────────────────────────
@@ -206,19 +207,11 @@ _BLE_CHAR_VULNS: list[CharVuln] = [
             tags=("ble", "tampering"),
         ),
     ),
-    # OTA DFU Control Point (Nordic / vendor common)
-    CharVuln(
-        uuid="2A06",
-        risky_props=frozenset({"write"}),
-        match=VulnMatch(
-            cve="",
-            name="OTA DFU without Authentication",
-            severity="critical",
-            summary="OTA firmware update control point accessible without authentication — RCE via malicious firmware",
-            remediation="Require signed firmware images and authenticated DFU connections",
-            tags=("ble", "ota", "rce"),
-        ),
-    ),
+    # NOTE: OTA/DFU control points are NOT matched here by short UUID. 0x2A06 is
+    # the standard Alert Level characteristic (Immediate Alert / Find Me) and is
+    # writable-no-response on many benign devices — matching it as "OTA DFU RCE"
+    # produced false criticals. Real OTA/DFU detection is handled by the
+    # vendor-specific _OTA_DFU_UUIDS set in match_ble_char() below.
 ]
 
 # Known OTA/DFU characteristic UUIDs (vendor-specific)

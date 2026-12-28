@@ -386,6 +386,7 @@ Edit [`config.py`](config.py) to change defaults. CLI flags override config at r
 | SQLite findings DB | `./findings.db` |
 | Markdown report | `./reports/report_<eng_id>.md` |
 | JSON report | `./reports/report_<eng_id>.json` |
+| SARIF 2.1.0 report | `./reports/report_<eng_id>.sarif` |
 | Per-stage PCAPs | `./pcaps/<eng_id>/s<N>_<addr>.pcap` |
 | S5 GATT profiles | `./reports/s5_profile_<addr>_<eng_id>.json` |
 | S10 Unifying PCAP | `./pcaps/s10_unifying_<eng_id>_<addr>.pcap` |

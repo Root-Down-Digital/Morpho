@@ -1,0 +1,11 @@
+Sources:
+confidence("cve_match") is "potential" (presence/heuristic class) | core/triage.py:130
+confidence("ble_connection_hijacked") is "confirmed" (proven action) | core/triage.py:89
+confidence("ble_hijack_attempted") is "likely" (attempted, not proven) | core/triage.py:122
+unknown finding type defaults to "likely" | core/triage.py:147
+severity_rank orders critical<high<medium<low<info | core/triage.py:46
+nominal_cvss maps severity to band midpoint per CVSS v3.1 qualitative scale | core/triage.py:66
+cwe_for("mousejack_keystroke_injection") is CWE-306 missing authentication | core/triage.py:166
+cwe_for uses CVE override: CVE-2017-0781 -> CWE-787 | core/triage.py:230
+enrich reads the cve from a JSON-string evidence field | core/triage.py:250
+CVSS v3.1 qualitative severity rating scale (None/Low/Medium/High/Critical ranges) | https://www.first.org/cvss/v3.1/specification-document

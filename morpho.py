@@ -1116,8 +1116,10 @@ def run_stages(cfg: "LaunchConfig", bridge: "PromptBridge") -> None:
 
     from output.markdown_report import generate as gen_md
     from output.json_report import generate as gen_json
+    from output.sarif_report import generate as gen_sarif
     gen_md(eng_id, cfg.name, cfg.location)
     gen_json(eng_id, cfg.name, cfg.location)
+    gen_sarif(eng_id, cfg.name, cfg.location)
 
     _emit_summary(eng_id)
 

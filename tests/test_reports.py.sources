@@ -1,0 +1,9 @@
+Sources:
+markdown report title is "Wireless Red Team Report" | output/markdown_report.py:78
+markdown report contains an Executive Summary section | output/markdown_report.py:99
+markdown report labels each finding with severity and confidence | output/markdown_report.py:155
+nominal CVSS is marked "(nominal)" when no authoritative score is set | output/markdown_report.py:67
+json report finding entry carries confidence/cwe/cvss_score/cvss_band/cvss_nominal | output/json_report.py:90
+sarif report is SARIF version 2.1.0 | output/sarif_report.py:23
+sarif results carry security-severity on their rule | output/sarif_report.py:63
+sarif produces one result per finding | output/sarif_report.py:50
