@@ -1,7 +1,7 @@
 <div align="center">
 
 
-<img width="1792" height="592" alt="morphoImg" src="https://github.com/user-attachments/assets/f20b6789-bb63-44f4-ba0d-1ed6a0c8e47e" />
+<img alt="Morpho" src="docs/logo.svg" width="800" />
 
 Morpho is a wireless security audit framework that scans, fingerprints, and
 tests short-range RF devices across nine protocols from a single terminal
@@ -36,17 +36,12 @@ A run covers:
 
 Every opt-in stage (anything that transmits or could disrupt a device) shows a full-screen confirmation gate before it runs. There is no default "proceed" — the operator must choose **proceed**, **skip**, or **abort** each time.
 
-<details>
-<summary>Dashboard (click to expand)</summary>
-
 <img alt="Morpho dashboard — stage list, log pane, target table" src="docs/screenshots/dashboard_annotated.svg" />
 
-**A** Stage list (Ctrl+S to focus, arrow keys to scroll) &nbsp; **B** Log pane (Ctrl+L to toggle) &nbsp; **C** Target table (click headers to sort)
-
-</details>
+**A** Stage list &nbsp; **B** Log pane &nbsp; **C** Target table
 
 <details>
-<summary>Launch form (click to expand)</summary>
+<summary>Launch form</summary>
 
 <img alt="Morpho launch form — banner, config fields, stage selection" src="docs/screenshots/launch_annotated.svg" />
 
@@ -84,7 +79,7 @@ cd Morpho
 ./scripts/install.sh --core   # WHAD and BLE stages only
 ```
 
-The script cannot flash firmware onto a board that is not plugged in. It prints the per-board flash commands at the end. See [docs/HARDWARE.md](docs/HARDWARE.md) for the details.
+The script cannot flash firmware onto a board that is not plugged in. It prints the per-board flash commands at the end.
 
 <details>
 <summary>Manual install (without the script)</summary>
@@ -139,7 +134,46 @@ An nRF52840 MDK running [ButteRFly firmware](https://github.com/whad-team/butter
 
 Morpho auto-detects every connected device at startup using `whadup`. Each stage uses whichever connected dongle supports it. If a board is missing, its stages are skipped with a warning and the rest of the run continues.
 
-Stages 27–30 need their own hardware beyond the core WHAD dongles. Each stage checks for its tool at startup and skips itself if the tool is absent. See [docs/HARDWARE.md](docs/HARDWARE.md) for per-board setup and firmware flashing.
+### Stage 27 — RTL-SDR Sub-GHz decode
+
+Any RTL2832U-based dongle (RTL-SDR Blog V4 recommended) and an antenna for 433, 868, or 915 MHz. No firmware flashing needed — the RTL-SDR is receive-only. Confirm the radio is detected with `rtl_test -t`.
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `RTL433_DEVICE` | `"0"` | RTL-SDR device index or serial for the `-d` flag |
+| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Band centers in MHz to hop across |
+| `RTL433_DWELL_SECS` | `30` | Seconds to listen on each frequency |
+
+### Stage 28 — Sniffle BLE sniffing
+
+A TI CC1352 or CC26x2 board (CatSniffer, SONOFF CC2652P, or the TI LAUNCHXL-CC26X2R1). The install script clones Sniffle to `tools/Sniffle`. Flash the Sniffle firmware to the board by following `tools/Sniffle/README.md`.
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `SNIFFLE_RECEIVER` | `None` (searches PATH) | Full path to `sniff_receiver.py` |
+| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | Serial port of the CC1352 |
+| `SNIFFLE_CAPTURE_SECS` | `60` | Capture window in seconds |
+
+### Stage 29 — BrakTooth BR/EDR PoC runner
+
+An ESP32-WROVER as the attacker board, plus an authorized BR/EDR target. The install script clones the repo to `tools/braktooth`. Build `bt_exploiter` and flash the attacker firmware by following that repo's instructions.
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `BRAKTOOTH_BIN` | `None` (searches PATH) | Path to the `bt_exploiter` binary |
+| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | Serial port of the ESP32 |
+| `BRAKTOOTH_TARGET` | `None` | Authorized target BD address (stage refuses to run without this) |
+| `BRAKTOOTH_TIMEOUT` | `120` | Seconds for the PoC suite |
+
+### Stage 30 — Proxmark3 NFC/RFID
+
+Proxmark3 RDV4 or Easy. On macOS: `brew install proxmark3`. On Linux: build from source (the install script prints the link). Confirm the client talks to the device with `pm3 --version`.
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `PROXMARK_AUTOPWN` | `True` | Attempt MIFARE Classic key recovery |
+| `PROXMARK_CMD_TIMEOUT` | `30` | Seconds per identify command |
+| `PROXMARK_AUTOPWN_TIMEOUT` | `300` | Seconds for `hf mf autopwn` (key recovery can be slow) |
 
 ---
 
@@ -320,7 +354,7 @@ These stages need extra hardware beyond the core WHAD dongles. Each one checks f
 | 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies a presented card. Flags 125 kHz fixed-ID tags (EM410x/HID Prox) as cloneable, and MIFARE Classic cards with default keys or recoverable Crypto1 keys. |
 
 > [!NOTE]
-> Stages 27–30 are built and unit-tested. Their live-RF paths have not yet been verified on real hardware. See [docs/HARDWARE.md](docs/HARDWARE.md) and [docs/TODO.md](docs/TODO.md).
+> Stages 27–30 are built and unit-tested. Their live-RF paths have not yet been verified on real hardware.
 
 ### GATT shell
 

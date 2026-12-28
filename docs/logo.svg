@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 280" width="800" height="280">
+  <defs>
+    <linearGradient id="wing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ff"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="wingR" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0ff"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0ff" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="280" rx="12" fill="#0d1117"/>
+
+  <!-- RF wave arcs — left -->
+  <g opacity="0.2" stroke="#0ff" fill="none" stroke-width="1.5">
+    <path d="M 160 125 A 65 65 0 0 0 160 195"/>
+    <path d="M 143 113 A 82 82 0 0 0 143 207"/>
+    <path d="M 126 101 A 99 99 0 0 0 126 219"/>
+  </g>
+  <!-- RF wave arcs — right -->
+  <g opacity="0.2" stroke="#a855f7" fill="none" stroke-width="1.5">
+    <path d="M 340 125 A 65 65 0 0 1 340 195"/>
+    <path d="M 357 113 A 82 82 0 0 1 357 207"/>
+    <path d="M 374 101 A 99 99 0 0 1 374 219"/>
+  </g>
+
+  <!-- Left upper wing -->
+  <path d="M 250 138 C 225 80, 170 45, 178 90 C 182 112, 198 124, 222 130 C 204 118, 190 98, 198 82 C 212 58, 244 78, 250 138 Z"
+        fill="url(#wing)" opacity="0.9"/>
+  <!-- Left lower wing -->
+  <path d="M 250 162 C 232 192, 190 222, 185 198 C 182 184, 198 174, 218 168 C 204 180, 194 198, 206 204 C 222 210, 244 186, 250 162 Z"
+        fill="url(#wing)" opacity="0.7"/>
+  <!-- Right upper wing -->
+  <path d="M 250 138 C 275 80, 330 45, 322 90 C 318 112, 302 124, 278 130 C 296 118, 310 98, 302 82 C 288 58, 256 78, 250 138 Z"
+        fill="url(#wingR)" opacity="0.9"/>
+  <!-- Right lower wing -->
+  <path d="M 250 162 C 268 192, 310 222, 315 198 C 318 184, 302 174, 282 168 C 296 180, 306 198, 294 204 C 278 210, 256 186, 250 162 Z"
+        fill="url(#wingR)" opacity="0.7"/>
+
+  <!-- Wing vein details -->
+  <g stroke="#c4b5fd" stroke-width="0.6" opacity="0.3" fill="none">
+    <path d="M 250 140 C 235 110, 200 85, 190 92"/>
+    <path d="M 250 140 C 230 108, 210 90, 200 88"/>
+    <path d="M 250 160 C 238 180, 210 200, 198 196"/>
+    <path d="M 250 140 C 265 110, 300 85, 310 92"/>
+    <path d="M 250 140 C 270 108, 290 90, 300 88"/>
+    <path d="M 250 160 C 262 180, 290 200, 302 196"/>
+  </g>
+
+  <!-- Body -->
+  <ellipse cx="250" cy="150" rx="4.5" ry="24" fill="#c4b5fd"/>
+  <!-- Antennae -->
+  <path d="M 248 126 Q 240 112, 235 104" stroke="#c4b5fd" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M 252 126 Q 260 112, 265 104" stroke="#c4b5fd" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="234" cy="103" r="2.5" fill="#0ff"/>
+  <circle cx="266" cy="103" r="2.5" fill="#a855f7"/>
+
+  <!-- Wordmark -->
+  <text x="430" y="148" font-family="'SF Mono','Fira Code','Cascadia Code','JetBrains Mono','Courier New',monospace"
+        font-size="54" font-weight="700" fill="#e2e8f0" letter-spacing="8">MORPHO</text>
+
+  <!-- Tagline -->
+  <text x="433" y="178" font-family="'SF Mono','Fira Code','Cascadia Code','JetBrains Mono','Courier New',monospace"
+        font-size="12.5" fill="#94a3b8" letter-spacing="3.5">WIRELESS SECURITY AUDIT FRAMEWORK</text>
+
+  <!-- Accent line -->
+  <line x1="433" y1="192" x2="748" y2="192" stroke="url(#accent)" stroke-width="1"/>
+</svg>
