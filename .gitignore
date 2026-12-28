@@ -26,3 +26,6 @@ tools/
 pcaps/
 
 *.sarif
+
+docs/AUDIT_SWOT.md
+docs/TODO.md
