@@ -211,11 +211,11 @@ The launch form groups stages by protocol (matching the stage groups above), mar
 
 Three-panel live view during stage execution:
 
-- **Stage list** — shows status (PENDING / RUNNING / COMPLETE / SKIPPED) for each stage
-- **Log pane** — timestamped, colored framework output
-- **Target table** — discovered devices with address, class, RSSI, and finding count
+- **Stage list** (left, scrollable) — all 30 stages grouped by protocol, status icons (PENDING / RUNNING / COMPLETE / SKIPPED / ERROR). Focus with Ctrl+S, scroll with arrow keys.
+- **Log pane** (center) — timestamped, colored framework output. Auto-shows on non-BLE stages.
+- **Target table** (right) — discovered devices with address, class, RSSI, and finding count. Column-header sorting.
 
-**Keyboard shortcuts:**
+**Keyboard shortcuts** (press `?` during a run for a quick-reference overlay):
 
 | Key | Action |
 |-----|--------|
@@ -223,6 +223,8 @@ Three-panel live view during stage execution:
 | `Ctrl+X` | Skip current stage |
 | `Ctrl+L` | Toggle log pane |
 | `Ctrl+R` | Toggle redaction (replaces MACs/names for screen-sharing) |
+| `Ctrl+S` | Focus stage list (scroll with arrows) |
+| `?` | Keybindings overlay |
 
 ### Active Gate Modal
 
@@ -230,7 +232,11 @@ Every opt-in stage raises a full-screen confirmation modal before any RF transmi
 
 ### Target Selection Modal
 
-Stages that require a target present a table sorted by risk score. Accepts: `1,3` (numbers), `all`, `smart` (excludes low-value classes), or `skip`.
+Stages that require a target present a table sorted by risk score, with a **WHY** column explaining what makes each device interesting. Features:
+
+- **Live filter** — type to filter by name, class, or address
+- **Action buttons** — Smart / All / Skip (or type numbers, `smart`, `all`, `skip`)
+- **Escape** — cancel and skip the stage
 
 ## Stages
 

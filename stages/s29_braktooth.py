@@ -13,15 +13,18 @@ Findings:
   braktooth_anomaly    (medium)— target returned anomalous behaviour
   braktooth_attempted  (info)  — PoC sent, no adverse effect observed
 
-Hardware: ESP32 (ESP32-WROVER) + BrakTooth attacker firmware. Host tool: the
-BrakTooth host binary (path in config.BRAKTOOTH_BIN). Requires an authorised
-target BD address (config.BRAKTOOTH_TARGET or the --target passed in).
+Hardware: ESP32 (ESP32-WROVER) + BrakTooth attacker firmware. Host tool:
+bt_exploiter (a C++ binary using the wdissector framework), invoked as:
+  sudo bin/bt_exploiter --host-port=/dev/ttyUSB1 --target=<bdaddr> --exploit=<name>
+
+Crash detection in the real tool is structural (paging timeout / serial health
+check), not text-based. The SocketIO web API emits Anomaly events with JSON.
+The console output uses [TAG] formatted lines via wd_log_{y,g,r} macros.
 
 NOTE: this stage is opt-in and only runs against an explicitly provided target.
-The driver (_run_tool) and its output-marker parser are UNVERIFIED — the exact
-BrakTooth host output format must be confirmed on the bench; the marker patterns
-are isolated in _OUTCOME_MARKERS for easy correction. The classify/findings core
-is pure and unit-tested (tests/test_s29_braktooth.py).
+The output parser is UNVERIFIED — the actual bt_exploiter console text format is
+unpublished (README only shows screenshots). The marker patterns in
+_OUTCOME_MARKERS are best-effort approximations; correct them after a bench run.
 """
 
 from __future__ import annotations
@@ -42,14 +45,16 @@ OUTCOME_CRASH = "crash"
 OUTCOME_ANOMALY = "anomaly"
 OUTCOME_NONE = "no_effect"
 
-# Best-effort markers in the BrakTooth host output. UNVERIFIED against the real
-# tool — kept in one place so they are trivial to correct after a bench run.
+# Best-effort markers in bt_exploiter console output. UNVERIFIED — the actual
+# format is unpublished (screenshots only). The real crash detection uses paging
+# timeout, not text; these regex patterns are approximations from the wdissector
+# logging framework (wd_log macros print [TAG] lines).
 _OUTCOME_MARKERS: tuple[tuple[str, str], ...] = (
-    (OUTCOME_CRASH, r"crash|target (?:is )?(?:down|unresponsive)|no response|hci timeout"),
-    (OUTCOME_ANOMALY, r"anomaly|unexpected|misbehav|duplicate|reconnect"),
+    (OUTCOME_CRASH, r"crash|paging.?timeout|target.?(?:is )?(?:down|unresponsive)|no response|hci timeout|deadlock"),
+    (OUTCOME_ANOMALY, r"anomaly|unexpected|misbehav|duplicate|reconnect|reset"),
 )
-# A PoC line is expected to name the exploit; again best-effort / UNVERIFIED.
-_POC_LINE = re.compile(r"(?:exploit|poc|feature|lmp)[\s:_-]*([A-Za-z0-9_\-]+)", re.I)
+# bt_exploiter exploit names: au_rand_flooding, invalid_max_slot, lmp_overflow_dm1 etc.
+_POC_LINE = re.compile(r"(?:exploit|poc|lmp|au_rand|invalid|feature)[\s:_-]*([A-Za-z0-9_\-]+)", re.I)
 
 
 def classify_outcome(outcome: str) -> tuple[str, str]:
@@ -126,18 +131,23 @@ def tool_available() -> bool:
     binary = getattr(config, "BRAKTOOTH_BIN", None)
     if binary and shutil.which(binary):
         return True
-    return shutil.which("braktooth") is not None
+    return shutil.which("bt_exploiter") is not None
 
 
 def _run_tool(target: str, timeout: int) -> str:
-    """Run the BrakTooth host tool against `target`. UNVERIFIED on hardware."""
-    binary = getattr(config, "BRAKTOOTH_BIN", None) or "braktooth"
-    cmd = [binary, "--target", target]
+    """Run bt_exploiter against `target`. UNVERIFIED on hardware.
+
+    Real invocation: sudo bin/bt_exploiter --host-port=/dev/ttyUSB1 --target=<bdaddr>
+    The serial port and exploit list come from config; without an explicit exploit
+    flag bt_exploiter runs its default suite.
+    """
+    binary = getattr(config, "BRAKTOOTH_BIN", None) or "bt_exploiter"
+    serial_port = getattr(config, "BRAKTOOTH_SERIAL", "/dev/ttyUSB1")
+    cmd = [binary, f"--host-port={serial_port}", f"--target={target}"]
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return res.stdout + res.stderr
     except subprocess.TimeoutExpired as exc:
-        # a timeout can itself indicate the target went unresponsive
         log.warning(f"[S29] BrakTooth run timed out after {timeout}s")
         return (exc.stdout or "") if isinstance(exc.stdout, str) else ""
     except OSError as exc:

@@ -152,7 +152,8 @@ SNIFFLE_DEVICE   = "/dev/ttyACM0"    # serial port of the CC1352 running Sniffle
 SNIFFLE_CAPTURE_SECS = 60            # capture window
 
 # Stage 29 — BrakTooth BR/EDR PoC runner (ESP32)
-BRAKTOOTH_BIN: str | None = None      # path/name of the BrakTooth host binary; None = search "braktooth"
+BRAKTOOTH_BIN: str | None = None      # path/name of bt_exploiter binary; None = search PATH
+BRAKTOOTH_SERIAL = "/dev/ttyUSB1"     # serial port of the ESP32 running BrakTooth fw
 BRAKTOOTH_TARGET: str | None = None   # authorised target BD address (required to run)
 BRAKTOOTH_TIMEOUT = 120               # seconds for the PoC suite
 

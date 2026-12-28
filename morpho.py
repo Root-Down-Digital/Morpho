@@ -1,4 +1,5 @@
 import argparse
+import os
 import shutil
 import sys
 import time
@@ -1312,6 +1313,26 @@ def _filter_unsupported_stages(stages: set[int], hw: HardwareMap) -> set[int]:
         if s == 24:
             if hw.mousejack_dongle is None:
                 filtered.discard(24)
+            continue
+        if s == 27:
+            if not shutil.which("rtl_433"):
+                filtered.discard(27)
+            continue
+        if s == 28:
+            _sniffle_path = getattr(config, "SNIFFLE_RECEIVER", None)
+            if not ((_sniffle_path and os.path.isfile(_sniffle_path))
+                    or shutil.which("sniff_receiver.py")):
+                filtered.discard(28)
+            continue
+        if s == 29:
+            _bkt_bin = getattr(config, "BRAKTOOTH_BIN", None)
+            if not ((_bkt_bin and shutil.which(_bkt_bin))
+                    or shutil.which("bt_exploiter")):
+                filtered.discard(29)
+            continue
+        if s == 30:
+            if not (shutil.which("pm3") or shutil.which("proxmark3")):
+                filtered.discard(30)
             continue
         if s not in _STAGE_CAP:
             continue
