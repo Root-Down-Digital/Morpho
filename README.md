@@ -134,46 +134,45 @@ An nRF52840 MDK running [ButteRFly firmware](https://github.com/whad-team/butter
 
 Morpho auto-detects every connected device at startup using `whadup`. Each stage uses whichever connected dongle supports it. If a board is missing, its stages are skipped with a warning and the rest of the run continues.
 
-### Stage 27 — RTL-SDR Sub-GHz decode
+Stages 27–30 need their own hardware beyond the core WHAD dongles. The install script clones the source repos and prints flash instructions.
 
-Any RTL2832U-based dongle (RTL-SDR Blog V4 recommended) and an antenna for 433, 868, or 915 MHz. No firmware flashing needed — the RTL-SDR is receive-only. Confirm the radio is detected with `rtl_test -t`.
+<details>
+<summary>Stage 27–30 setup and config</summary>
 
-| Variable | Default | What it does |
-|----------|---------|-------------|
-| `RTL433_DEVICE` | `"0"` | RTL-SDR device index or serial for the `-d` flag |
-| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Band centers in MHz to hop across |
-| `RTL433_DWELL_SECS` | `30` | Seconds to listen on each frequency |
-
-### Stage 28 — Sniffle BLE sniffing
-
-A TI CC1352 or CC26x2 board (CatSniffer, SONOFF CC2652P, or the TI LAUNCHXL-CC26X2R1). The install script clones Sniffle to `tools/Sniffle`. Flash the Sniffle firmware to the board by following `tools/Sniffle/README.md`.
+**Stage 27 — RTL-SDR Sub-GHz decode.** Any RTL2832U dongle and an antenna for 433/868/915 MHz. Receive-only, no firmware flash. Verify with `rtl_test -t`.
 
 | Variable | Default | What it does |
 |----------|---------|-------------|
-| `SNIFFLE_RECEIVER` | `None` (searches PATH) | Full path to `sniff_receiver.py` |
-| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | Serial port of the CC1352 |
+| `RTL433_DEVICE` | `"0"` | Device index or serial for `-d` |
+| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Band centers in MHz |
+| `RTL433_DWELL_SECS` | `30` | Seconds per frequency |
+
+**Stage 28 — Sniffle BLE sniffing.** TI CC1352 or CC26x2 (CatSniffer, SONOFF CC2652P, TI LAUNCHXL). Flash Sniffle firmware per `tools/Sniffle/README.md`.
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `SNIFFLE_RECEIVER` | `None` (searches PATH) | Path to `sniff_receiver.py` |
+| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | CC1352 serial port |
 | `SNIFFLE_CAPTURE_SECS` | `60` | Capture window in seconds |
 
-### Stage 29 — BrakTooth BR/EDR PoC runner
-
-An ESP32-WROVER as the attacker board, plus an authorized BR/EDR target. The install script clones the repo to `tools/braktooth`. Build `bt_exploiter` and flash the attacker firmware by following that repo's instructions.
+**Stage 29 — BrakTooth BR/EDR PoC.** ESP32-WROVER plus an authorized target. Build `bt_exploiter` and flash per the repo instructions.
 
 | Variable | Default | What it does |
 |----------|---------|-------------|
-| `BRAKTOOTH_BIN` | `None` (searches PATH) | Path to the `bt_exploiter` binary |
-| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | Serial port of the ESP32 |
-| `BRAKTOOTH_TARGET` | `None` | Authorized target BD address (stage refuses to run without this) |
-| `BRAKTOOTH_TIMEOUT` | `120` | Seconds for the PoC suite |
+| `BRAKTOOTH_BIN` | `None` (searches PATH) | Path to `bt_exploiter` |
+| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | ESP32 serial port |
+| `BRAKTOOTH_TARGET` | `None` | Authorized target BD address (required) |
+| `BRAKTOOTH_TIMEOUT` | `120` | PoC suite timeout in seconds |
 
-### Stage 30 — Proxmark3 NFC/RFID
-
-Proxmark3 RDV4 or Easy. On macOS: `brew install proxmark3`. On Linux: build from source (the install script prints the link). Confirm the client talks to the device with `pm3 --version`.
+**Stage 30 — Proxmark3 NFC/RFID.** RDV4 or Easy. macOS: `brew install proxmark3`. Linux: build from source. Verify with `pm3 --version`.
 
 | Variable | Default | What it does |
 |----------|---------|-------------|
 | `PROXMARK_AUTOPWN` | `True` | Attempt MIFARE Classic key recovery |
-| `PROXMARK_CMD_TIMEOUT` | `30` | Seconds per identify command |
-| `PROXMARK_AUTOPWN_TIMEOUT` | `300` | Seconds for `hf mf autopwn` (key recovery can be slow) |
+| `PROXMARK_CMD_TIMEOUT` | `30` | Per-command timeout in seconds |
+| `PROXMARK_AUTOPWN_TIMEOUT` | `300` | `hf mf autopwn` timeout in seconds |
+
+</details>
 
 ---
 
@@ -342,19 +341,16 @@ python morpho.py -n "Lobby-Floor1" --debug
 |---|------|------|-------------|
 | 21 | BR/EDR Scout | Passive/Active | `hcitool inquiry` discovers BR/EDR devices. `sdptool browse` enumerates services and flags risky profiles (SPP, OBEX Push/FTP, BNEP/PAN). Ubertooth passive piconet sniff when connected. |
 
-### Extended hardware stages
-
-These stages need extra hardware beyond the core WHAD dongles. Each one checks for its tool at startup and skips itself with a warning if the tool or board is absent. All are opt-in.
+### Extended hardware (stages 27–30)
 
 | # | Name | Mode | Hardware | What it does |
 |---|------|------|----------|-------------|
-| 27 | RTL-SDR Sub-GHz Decode | Passive | RTL-SDR + `rtl_433` | Hops 315/433/868/915 MHz and decodes protocols (not just energy). Flags fixed-code OOK remotes as replayable, rolling-code as recorded-only, and sensor/TPMS telemetry sent in the clear. |
-| 28 | Sniffle BLE Sniff | Passive | TI CC1352 + Sniffle fw | Captures BLE to PCAP with connection-following across all 37 data channels. Reports connections, pairing/encryption setup, and plaintext data PDUs. Strengthens Stage 2 and the Stage 20 hijack. |
-| 29 | BrakTooth PoC Runner | **Active** | ESP32 + BrakTooth fw | Runs the BrakTooth BR/EDR PoC suite against an authorized target and reports whether it crashed or misbehaved. Requires `config.BRAKTOOTH_TARGET` or `--target`. |
-| 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies a presented card. Flags 125 kHz fixed-ID tags (EM410x/HID Prox) as cloneable, and MIFARE Classic cards with default keys or recoverable Crypto1 keys. |
+| 27 | RTL-SDR Sub-GHz Decode | Passive | RTL-SDR + `rtl_433` | Decodes 315/433/868/915 MHz protocols. Flags fixed-code remotes as replayable, rolling-code as recorded, sensor/TPMS telemetry as cleartext. |
+| 28 | Sniffle BLE Sniff | Passive | TI CC1352 + Sniffle fw | Connection-following BLE capture across all 37 data channels. Reports pairing, encryption setup, and plaintext PDUs. |
+| 29 | BrakTooth PoC Runner | **Active** | ESP32 + BrakTooth fw | Runs the BrakTooth BR/EDR PoC suite against an authorized target. Requires `--target`. |
+| 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies cards. Flags EM410x/HID Prox as cloneable, MIFARE Classic with default or recoverable Crypto1 keys. |
 
-> [!NOTE]
-> Stages 27–30 are built and unit-tested. Their live-RF paths have not yet been verified on real hardware.
+Setup and config variables for each board are in the [Hardware](#hardware) section.
 
 ### GATT shell
 
@@ -456,15 +452,8 @@ Edit `config.py` to change defaults. CLI flags override config values at runtime
 | `LORAWAN_REGION` | `EU868` | Stage 15 LoRaWAN regional plan (`EU868` or `US915`) |
 | `ZIGBEE_COORD_SECS` | `60` | Stage 11 coordinator join window (seconds) |
 | `RF4CE_SNIFF_SECS` | `30` | Stage 22 dwell per channel |
-| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Stage 27 band centers in MHz |
-| `RTL433_DWELL_SECS` | `30` | Stage 27 seconds per frequency |
-| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | Stage 28 CC1352 serial port |
-| `SNIFFLE_CAPTURE_SECS` | `60` | Stage 28 capture window (seconds) |
-| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | Stage 29 ESP32 serial port |
-| `BRAKTOOTH_TARGET` | `None` | Stage 29 authorized target BD address (required) |
-| `BRAKTOOTH_TIMEOUT` | `120` | Stage 29 PoC suite timeout (seconds) |
-| `PROXMARK_AUTOPWN` | `True` | Stage 30: attempt MIFARE Classic key recovery |
-| `PROXMARK_CMD_TIMEOUT` | `30` | Stage 30 per-command timeout (seconds) |
+
+Stage 27–30 config variables are in the [Hardware](#hardware) section under each board.
 
 ---
 
