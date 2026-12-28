@@ -1,0 +1,7 @@
+Sources:
+LaunchScreen composes a checkbox per catalogue stage with id cb-<num> | tui/screens/launch.py:120
+LaunchScreen groups stages and renders a group label per protocol group | tui/screens/launch.py:110
+the Recommended/All/None buttons bulk-set the stage checkboxes | tui/screens/launch.py:170
+_collect_config gathers checked stages from the catalogue into LaunchConfig.stages | tui/screens/launch.py:195
+the stage catalogue defines all 30 stages consumed by the form | core/stage_catalog.py:60
+Textual App.run_test() drives a screen headlessly via a Pilot | https://textual.textualize.io/guide/testing/
