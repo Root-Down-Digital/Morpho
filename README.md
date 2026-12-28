@@ -3,352 +3,353 @@
 
 <img width="1792" height="592" alt="morphoImg" src="https://github.com/user-attachments/assets/f20b6789-bb63-44f4-ba0d-1ed6a0c8e47e" />
 
-<h4>Multi-protocol wireless red team framework built on <a href="https://github.com/whad-team/whad-client">WHAD</a></h3>
+Morpho is a wireless security audit framework that scans, fingerprints, and
+tests short-range RF devices across nine protocols from a single terminal
+interface. It runs on Python 3.10+ and [WHAD](https://github.com/whad-team/whad-client).
 
-<p>BLE · ESB · Logitech Unifying · ZigBee · LoRaWAN · Sub-GHz PHY · Bluetooth Classic · RF4CE · 802.15.4</p>
+**BLE · ESB · Logitech Unifying · ZigBee · LoRaWAN · Sub-GHz · Bluetooth Classic · RF4CE · 802.15.4 · NFC/RFID**
 
 </div>
 
 > [!IMPORTANT]
-> **Authorization required.** This tool transmits RF packets and connects to wireless devices. Only operate against equipment you own or have written authorization to test.
+> **Authorization required.** Morpho transmits RF packets and connects to wireless devices. Only run it against equipment you own or have written permission to test.
+
+## What Morpho does
+
+Morpho runs 30 stages, each targeting a different part of the wireless attack surface. It records every result in a SQLite database and writes Markdown, JSON, and SARIF reports at the end of a run.
+
+A run covers:
+
+- Scans for BLE advertisements, classifies each device by vendor and function, and scores its risk on a 0-to-10 scale.
+- Sniffs BLE connections from the air and extracts pairing keys (LTK, IRK, CSRK).
+- Clones a BLE peripheral's identity and replays its GATT profile to a central.
+- Hijacks a live BLE connection, evicts the real central, and opens an interactive GATT shell on the target.
+- Injects keystrokes and mouse movements into Logitech Unifying receivers without pairing.
+- Plays DuckyScript payloads over the air against unencrypted ESB keyboards.
+- Proxies BLE traffic between a device and its host, reading everything in transit.
+- Fuzzes every writable GATT handle with malformed payloads and records which ones crash or accept bad data.
+- Opens a rogue ZigBee coordinator, joins a real PAN, and proves whether association is open.
+- Decodes Sub-GHz protocols (433/868/915 MHz) and flags fixed-code remotes as replayable.
+- Enumerates Bluetooth Classic services and flags exposed profiles such as SPP, OBEX Push, and BNEP.
+- Identifies NFC/RFID cards and tests MIFARE Classic for default keys and Crypto1 recovery.
+- Saves per-stage PCAPs, a SQLite findings database, and Markdown/JSON/SARIF reports.
+
+Every opt-in stage (anything that transmits or could disrupt a device) shows a full-screen confirmation gate before it runs. There is no default "proceed" — the operator must choose **proceed**, **skip**, or **abort** each time.
+
+<details>
+<summary>Dashboard (click to expand)</summary>
+
+<img alt="Morpho dashboard — stage list, log pane, target table" src="docs/screenshots/dashboard_annotated.svg" />
+
+**A** Stage list (Ctrl+S to focus, arrow keys to scroll) &nbsp; **B** Log pane (Ctrl+L to toggle) &nbsp; **C** Target table (click headers to sort)
+
+</details>
+
+<details>
+<summary>Launch form (click to expand)</summary>
+
+<img alt="Morpho launch form — banner, config fields, stage selection" src="docs/screenshots/launch_annotated.svg" />
+
+**A** MORPHO banner &nbsp; **B** Engagement config fields &nbsp; **C** Stage selection grouped by protocol
+
+</details>
 
 ---
 
-## Table of Contents
+## Table of contents
 
-- [Quick Start](#quick-start)
-- [Hardware Support](#hardware-support)
-- [CLI Reference](#cli-reference)
-- [Common Invocations](#common-invocations)
+- [Quick start](#quick-start)
+- [Hardware](#hardware)
 - [Terminal UI](#terminal-ui)
-- [Stage Reference](#stages)
-  - [BLE Stages](#ble-stages)
-  - [ESB / Unifying Stages](#esb--unifying-stages)
-  - [802.15.4 / RF4CE Stages](#802154-and-rf4ce-stages)
-  - [Sub-GHz PHY Stage](#sub-ghz-phy-stage)
-  - [Bluetooth Classic Stage](#bluetooth-classic-stage)
-  - [GATT Shell](#gatt-shell)
-- [Auto Stage Selection](#auto-stage-selection)
-- [Device Classification](#device-classification)
+- [CLI reference](#cli-reference)
+- [Stages](#stages)
+- [Auto stage selection](#auto-stage-selection)
+- [Device classification](#device-classification)
 - [Configuration](#configuration)
 - [Output](#output)
-- [Finding Types](#finding-types)
+- [Finding types](#finding-types)
 - [Troubleshooting](#troubleshooting)
 - [Legal](#legal)
 
 ---
 
-## What It Does
+## Quick start
 
-<img width="940" height="475" alt="ss" src="https://github.com/user-attachments/assets/964c4491-ee93-424b-9246-6219be8b8428" />
-
-Morpho walks a known practical attack surface across short-range RF protocols; passively where possible.
-
-- Scans, fingerprints, and risk-scores every wireless device in range
-- Sniffs BLE connections and extracts key material (LTK, IRK, CSRK) from the air
-- Clones peripheral identities and impersonates them to centrals
-- Hijacks live BLE connections mid-session, hands you an interactive GATT shell
-- Injects keystrokes and mouse events into Logitech wireless devices — no pairing required
-- Plays DuckyScript payloads over the air against unencrypted ESB targets
-- Transparently proxies BLE traffic between device and host, reading everything
-- Fuzzes every writable GATT handle with malformed payloads, records what breaks
-- Opens rogue ZigBee coordinators, joins real PANs to prove association is open
-- Sweeps Sub-GHz bands and fingerprints active protocols by signature
-- Enumerates Bluetooth Classic services, flags dangerous exposed profiles
-- Saves everything: SQLite findings DB, Markdown and JSON reports, per-stage PCAPs
-- The TUI keeps it operator-friendly. **--plain makes it scriptable.** The gate system prevents irreversible actions without explicit confirmation.
-
-## Quick Start
-
-**Fastest path — one script does the whole setup** (venv, Python deps, and every
-host tool including the Phase 2 radios: rtl_433, URH, Proxmark3 client, esptool,
-KillerBee, and source clones of Sniffle and BrakTooth). It is idempotent and
-safe to re-run:
+One script installs everything: a Python virtual environment, all pip dependencies, and the host tools for every stage (rtl_433, Sniffle, BrakTooth, Proxmark3 client, KillerBee, URH, esptool). The script is idempotent and safe to re-run.
 
 ```bash
 git clone https://github.com/lukeswitz/Morpho.git
 cd Morpho
-./scripts/install.sh          # full setup;  --core for WHAD/BLE only
+./scripts/install.sh          # full setup
+./scripts/install.sh --core   # WHAD and BLE stages only
 ```
 
-It prints the per-board firmware-flash steps it cannot do for you (those need the
-hardware connected). See [docs/HARDWARE.md](docs/HARDWARE.md) for the detail.
+The script cannot flash firmware onto a board that is not plugged in. It prints the per-board flash commands at the end. See [docs/HARDWARE.md](docs/HARDWARE.md) for the details.
 
-Manual install if you prefer:
+<details>
+<summary>Manual install (without the script)</summary>
 
 ```bash
-# 1. Clone and install
 git clone https://github.com/lukeswitz/Morpho.git
 cd Morpho
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Flash ButteRFly firmware (nRF52840 MDK, one-time)
-# See https://github.com/whad-team/butterfly for flashing instructions
-
-# 3. Install WHAD
+# Install WHAD
 pip install whad
-
-# Or from source for latest fixes
+# Or from source:
 git clone https://github.com/whad-team/whad-client.git
-cd whad-client
-pip install -e .
-cd ..
+cd whad-client && pip install -e . && cd ..
 
-# 4. Linux — USB permissions (one-time)
+# Flash ButteRFly firmware onto the nRF52840 MDK (one-time)
+# See https://github.com/whad-team/butterfly
+
+# Linux only — USB serial permissions (one-time)
 sudo usermod -aG dialout $USER && newgrp dialout
 
-# 5. Verify connected hardware
+# Verify hardware
 whadup
 ```
 
-**Optional data files** 
+</details>
 
-| File | Source | Purpose |
-|------|--------|---------|
-| `oui.csv` | [IEEE MA-L registry](https://regauth.standards.ieee.org/standards-ra-web/pub/view.html#registries) | ~35,000 OUI → vendor mappings |
-| `company_identifiers.yaml` | [Bluetooth SIG assigned numbers](https://www.bluetooth.com/specifications/assigned-numbers/) | 7,200+ company ID → name mappings |
+**Optional data files** (classification still works without them, using name patterns and service UUIDs):
 
-Both are optional — classification still works from name patterns and service UUIDs if absent.
+| File | Source | What it adds |
+|------|--------|-------------|
+| `oui.csv` | [IEEE MA-L registry](https://regauth.standards.ieee.org/standards-ra-web/pub/view.html#registries) | ~35,000 OUI-to-vendor mappings |
+| `company_identifiers.yaml` | [Bluetooth SIG assigned numbers](https://www.bluetooth.com/specifications/assigned-numbers/) | 7,200+ company ID-to-name mappings |
 
 ---
 
-## Hardware Support
+## Hardware
 
-> [!TIP]
->  nRF52840 MDK (ButteRFly firmware) will perform 90% of the current stages
+An nRF52840 MDK running [ButteRFly firmware](https://github.com/whad-team/butterfly) covers about 90% of the stages. Add more boards to reach more protocols.
 
-
-| Device | Interface | Protocols |
-|--------|-----------|-----------|
-| Makerdiary nRF52840 MDK ([ButteRFly firmware](https://github.com/whad-team/butterfly)) | `uart0` | BLE (all modes), ZigBee/802.15.4, ESB scanner |
-| RfStorm (nRF24L01+) | `rfstorm0` | ESB sniffer (all-channel), Logitech Unifying |
+| Board | Interface | Protocols covered |
+|-------|-----------|-------------------|
+| nRF52840 MDK (ButteRFly) | `uart0` | BLE (all modes), ZigBee/802.15.4, ESB scanner |
+| RfStorm (nRF24L01+) | `rfstorm0` | ESB sniffer (all channels), Logitech Unifying |
 | YARD Stick One | `yardstickone0` | Sub-GHz PHY (300–928 MHz) |
-| Ubertooth One | `ubertooth0` | Passive BLE sniff (supplements S1/S2) |
-| RTL-SDR (RTL2832U) | USB (`rtl_433`) | Sub-GHz **protocol decode** — S27 (rtl_433/URH) |
-| TI CC1352 / CC26x2 ([Sniffle](https://github.com/nccgroup/Sniffle)) | serial | BLE sniffing with reliable connection-following — S28 |
-| ESP32 (BrakTooth attacker fw) | USB | BR/EDR BrakTooth PoC runner — S29 (needs a target) |
-| Proxmark3 (RDV4 / Easy) | USB (`pm3`) | NFC/RFID badge assessment — S30 |
+| Ubertooth One | `ubertooth0` | Passive BLE sniff (adds range to S1/S2) |
+| RTL-SDR (RTL2832U) | USB / `rtl_433` | Sub-GHz protocol decode — Stage 27 |
+| TI CC1352 / CC26x2 (Sniffle fw) | serial | BLE sniffing with connection-following — Stage 28 |
+| ESP32-WROVER (BrakTooth fw) | USB | BR/EDR BrakTooth PoC — Stage 29 |
+| Proxmark3 (RDV4 or Easy) | USB / `pm3` | NFC/RFID badge assessment — Stage 30 |
 
-All devices are **auto-detected** from `whadup` at startup. Stages route to the best available hardware automatically. **The framework runs with any subset of hardware** — missing devices produce warnings and skip relevant stages rather than aborting.
+Morpho auto-detects every connected device at startup using `whadup`. Each stage uses whichever connected dongle supports it. If a board is missing, its stages are skipped with a warning and the rest of the run continues.
 
----
-
-## CLI Reference
-
-```
-python morpho.py [OPTIONS]
-```
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `--name` | `-n` | `unnamed` | Engagement name for reporting |
-| `--location` | `-l` | _(empty)_ | Physical location being assessed |
-| `--engagement` | `-e` | _(auto)_ | Engagement ID (auto-generated if omitted) |
-| `--interface` | `-i` | `uart0` | Primary BLE WHAD interface |
-| `--esb-interface` | | _(auto)_ | ESB/Unifying interface (auto-detects `rfstorm0`) |
-| `--phy-interface` | | _(auto)_ | Sub-GHz PHY interface (auto-detects `yardstickone0`) |
-| `--ubertooth-interface` | | _(auto)_ | Passive BLE sniffer (auto-detects `ubertooth0`) |
-| `--proxy-interface` | | `hci0` | Second interface for S6 MITM proxy |
-| `--stages` | | `auto` | Comma-separated stage list or `auto` |
-| `--opt-in` | | off | Enable all opt-in stages (still gate-confirmed at runtime) |
-| `--no-gate` | | off | Disable active-stage confirmation prompts |
-| `--target` | | _(none)_ | Focus on a specific BD address (repeatable) |
-| `--scan-duration` | | `60` | Stage 1 BLE scan duration in seconds |
-| `--plain` | | off | Disable TUI; use stdin prompts (SSH / headless) |
-| `--redact` | | off | Redact MACs and device names from all output |
-| `--debug` | | off | Enable DEBUG-level logging |
-
----
-
-## Common Invocations
-
-```bash
-# TUI mode — interactive launch form (default when stdout is a TTY)
-python morpho.py
-
-# TUI with pre-filled fields
-python morpho.py -n "Engagement1" -l "Building A"
-
-# Plain / SSH mode — no TUI, stdin prompts
-python morpho.py --plain -n "Engagement1" -l "Building A"
-
-# Explicit stage list (plain mode)
-python morpho.py --plain -n "Engagement1" --stages 1,2,5,7,8
-
-# Enable all opt-in stages (gate prompt still required for each)
-python morpho.py -n "Engagement1" --opt-in
-
-# Focus on a specific target
-python morpho.py -n "Engagement1" --target AA:BB:CC:DD:EE:FF
-
-# ESB / sub-GHz only (no BLE dongle required)
-python morpho.py -n "Engagement1" --stages 10,14,17
-
-# Extended scan, skip prompts (automated / scripted use)
-python morpho.py -n "Engagement1" --scan-duration 300 --no-gate
-
-# Override all hardware interfaces manually
-python morpho.py \
-  --interface uart0 \
-  --esb-interface rfstorm0 \
-  --phy-interface yardstickone0 \
-  --ubertooth-interface ubertooth0
-
-# Debug logging
-python morpho.py -n "Engagement1" --debug
-```
+Stages 27–30 need their own hardware beyond the core WHAD dongles. Each stage checks for its tool at startup and skips itself if the tool is absent. See [docs/HARDWARE.md](docs/HARDWARE.md) for per-board setup and firmware flashing.
 
 ---
 
 ## Terminal UI
 
-Morpho ships a Textual-based TUI by default when stdout is a TTY. Use `--plain` to disable it for SSH or headless use.
+Morpho opens a Textual TUI by default when stdout is a terminal. Pass `--plain` to use stdin prompts instead (for SSH or headless use).
 
-The launch form groups stages by protocol (matching the stage groups above), marks each stage's mode and required hardware, dims stages whose hardware isn't detected, and has **Recommended / All / None** buttons for quick selection.
+### Launch form
+
+The launch form collects engagement name, location, interfaces, scan duration, and stage selection. Stages are grouped by protocol. Each checkbox shows the stage's mode (passive, active, or opt-in) and its hardware tag. Stages whose hardware is not detected are dimmed and disabled.
+
+Three buttons at the top of the stage list set checkboxes in bulk:
+- **Recommended** — the default safe set (passive and active stages, no opt-in)
+- **All** — every stage whose hardware is present
+- **None** — clear all
 
 ### Dashboard
 
-Three-panel live view during stage execution:
+The dashboard has three panels:
 
-- **Stage list** (left, scrollable) — all 30 stages grouped by protocol, status icons (PENDING / RUNNING / COMPLETE / SKIPPED / ERROR). Focus with Ctrl+S, scroll with arrow keys.
-- **Log pane** (center) — timestamped, colored framework output. Auto-shows on non-BLE stages.
-- **Target table** (right) — discovered devices with address, class, RSSI, and finding count. Column-header sorting.
+- **Stage list** (left, 32 columns wide, scrollable) — all 30 stages grouped by protocol, with status icons: pending, running, complete, skipped, or error. Press `Ctrl+S` to focus it, then scroll with arrow keys.
+- **Log pane** (center) — timestamped, color-coded framework output. The log pane auto-shows when a non-BLE stage runs. Toggle it with `Ctrl+L`.
+- **Target table** (right) — every discovered device with its address, class, RSSI, and finding count. Click a column header to sort.
 
-**Keyboard shortcuts** (press `?` during a run for a quick-reference overlay):
+### Keyboard shortcuts
 
-| Key | Action |
-|-----|--------|
-| `Ctrl+C` | Abort run |
-| `Ctrl+X` | Skip current stage |
-| `Ctrl+L` | Toggle log pane |
-| `Ctrl+R` | Toggle redaction (replaces MACs/names for screen-sharing) |
-| `Ctrl+S` | Focus stage list (scroll with arrows) |
-| `?` | Keybindings overlay |
+Press `?` during a run to see these in an overlay.
 
-### Active Gate Modal
+| Key | What it does |
+|-----|-------------|
+| `Ctrl+C` | Abort the run |
+| `Ctrl+X` | Skip the current stage |
+| `Ctrl+L` | Show or hide the log pane |
+| `Ctrl+R` | Toggle MAC/name redaction (for screen-sharing) |
+| `Ctrl+S` | Focus the stage list for keyboard scrolling |
+| `?` | Show the keybindings overlay |
 
-Every opt-in stage raises a full-screen confirmation modal before any RF transmission. The operator must explicitly choose **proceed**, **skip**, or **abort** — there is no default.
+### Target selection
 
-### Target Selection Modal
+Stages that need a specific target show a modal sorted by risk score. Each row has a **WHY** column explaining what makes the device interesting. You can type to filter by name, class, or address. The buttons are **Smart** (high-risk devices), **All**, and **Skip**. Press `Escape` to cancel and skip the stage.
 
-Stages that require a target present a table sorted by risk score, with a **WHY** column explaining what makes each device interesting. Features:
+### Active gate
 
-- **Live filter** — type to filter by name, class, or address
-- **Action buttons** — Smart / All / Skip (or type numbers, `smart`, `all`, `skip`)
-- **Escape** — cancel and skip the stage
-
-## Stages
-
-### BLE Stages
-
-_(uart0 / ButteRFly)_
-
-| # | Name | Mode | What it does |
-|---|------|------|-------------|
-| 1 | Environment Mapping | Passive | BLE advertisement scan. Classifies devices, scores risk 0–10. Ubertooth One supplements range in a parallel thread when connected. |
-| 2 | Connection Intelligence | Passive | Sniffs `CONNECT_IND` PDUs. Extracts pairing/LTK/IRK/CSRK key material via `wanalyze`. Recovers passive GATT profiles from PCAP. |
-| 3 | Identity Cloning | Active | Rogue peripheral cloning target BD address and GATT profile. Write-capture hooks record central writes. Optional transparent relay via `wble-spawn` (`S3_SPAWN_MODE`). |
-| 4 | Reactive Jamming | **OPT-IN** | Disrupts BLE advertising/connections via `reactive_jam`. Target selected at runtime. |
-| 5 | GATT Enum + Shell | Active | Connects and enumerates full GATT profile. Reads Battery/DIS/HR services. Exports writable handles and JSON profile. MTU negotiated to 247. Launches [GATT shell](#gatt-shell) after enumeration. |
-| 6 | MITM Proxy | **OPT-IN** | Transparent BLE MITM via `wble-proxy`. Optional `--link-layer` mode intercepts all L2CAP PDUs. Requires two RF interfaces. |
-| 7 | GATT Fuzzer | Active | Feeds oversized/malformed payloads to all writable handles. Identifies which handles enforce length/type validation. |
-| 8 | Semantic PoC | Active | Targeted GATT writes — device rename (0x2A00), alert trigger (0x2A06), HR control reset (0x2A39), proprietary channel probing, raw ATT PDU probe, inline LESC pairing escalation for auth-gated handles. |
-| 9 | Packet Injection | **OPT-IN** | **[A]** ADV flood/replay via `wsniff`+`winject`. **[I]** InjectaBLE PDU injection into a live connection using S2 channel parameters. |
-| 11 | ZigBee / 802.15.4 | Passive/Active | **[P]** Passive channel survey, PAN ID extraction, auto-decrypt, key recovery. **[C]** Rogue coordinator — opens join window, captures key material. **[E]** End device — joins a real PAN to prove open association. |
-| 12 | PHY ISM Survey | Passive | Sweeps 2402–2480 MHz in 2 MHz steps with GFSK. Aggregates into 5 MHz bands with packet count and peak RSSI. Also probes 433/868/915 MHz for LoRa activity. |
-| 13 | SMP Pairing Scan | Active | Tests 4 pairing modes (LESC/Legacy × Just Works/Bonding). Extracts distributed keys from security database. |
-| 15 | LoRaWAN Recon | Passive | `whad.lorawan.LWGateway` captures JoinRequest (DevEUI, AppEUI, DevNonce) and DataUp frames. Tests DevNonce replay. Requires external LoRa radio hardware. |
-| 16 | L2CAP CoC | **OPT-IN** | Tests LE L2CAP Connection-Oriented Channels via `AF_BLUETOOTH` sockets. Probes PSMs 0x0023–0x00FF for unauthenticated channels; fuzzes accepted channels with malformed SDUs. |
-| 20 | BLE Connection Hijacker | **OPT-IN** | InjectaBLE technique — syncs to a live BLE connection from S2 parameters, evicts the legitimate Central via `LL_TERMINATE`, takes over, opens a [GATT shell](#gatt-shell). Requires `can_reactive_jam`. |
-
-### ESB / Unifying Stages
-
-_(rfstorm0 preferred; falls back to uart0)_
-
-| # | Name | Mode | What it does |
-|---|------|------|-------------|
-| 10 | Logitech Unifying / MouseJack | Active | **sniff** — passive scan + keylog + `wanalyze keystroke pairing_cracking` pipeline. **inject** — MouseJack text injection. **ducky** — DuckyScript playback. **mouse** — scripted move+click or hardware relay. |
-| 14 | ESB Raw Scan | Passive | RfStorm: `whad.esb.Sniffer(channel=None)` all-channel loop. nRF52840: `whad.esb.Scanner` with monkey-patch for kwargs bug. Flags low-entropy (plaintext) payloads. |
-| 18 | ESB PRX/PTX Active | **OPT-IN** | **PRX** — listen as Primary Receiver, arm ACK payloads, capture and entropy-check frames. **PTX** — `synchronize()` then `send_data(waiting_ack=True)` to inject unauthenticated frames. |
-| 19 | Unifying Python API | **OPT-IN** | `whad.unifying.Mouse` + `whad.unifying.Keyboard`. Sub-modes: Dongle enumeration, Injector, Mouse spiral+click, Keyboard `send_text()`, DuckyScript parser (STRING/ENTER/DELAY/modifiers). |
-
-### 802.15.4 and RF4CE Stages
-
-_(uart0 / ButteRFly)_
-
-| # | Name | Mode | What it does |
-|---|------|------|-------------|
-| 22 | RF4CE Recon | **OPT-IN** | Scans IEEE 802.15.4 channels 15, 20, 25 (RF4CE band plan). Identifies remote control / set-top-box pairing frames, records node addresses and PAN IDs. |
-| 23 | Raw 802.15.4 Survey | Passive | Full 16-channel (11–26) scan. Classifies each frame as ZigBee, Thread, WirelessHART, RF4CE, or Unknown. Reports per-channel activity, frame counts, and unique source addresses. Auto-selected with S11. |
-
-### Sub-GHz PHY Stage
-
-_(yardstickone0 / YardStickOne)_
-
-| # | Name | Mode | What it does |
-|---|------|------|-------------|
-| 17 | Sub-GHz PHY Survey | **OPT-IN** | GFSK sweep across 300–348 MHz, 391–464 MHz, 782–928 MHz in 2 MHz steps with protocol hints (Z-Wave, 433 MHz remotes, LoRa, TPMS). OOK/ASK pass at [315, 433, 434, 868, 915] MHz. |
-
-### Bluetooth Classic Stage
-
-_(hcitool / Ubertooth One)_
-
-| # | Name | Mode | What it does |
-|---|------|------|-------------|
-| 21 | BR/EDR Scout | Passive/Active | `hcitool inquiry` discovers BR/EDR devices. `sdptool browse` enumerates services; flags risky profiles (SPP, OBEX Push/FTP, BNEP/PAN). Ubertooth passive piconet sniff via `ubertooth-br`/`ubertooth-rx`. Auto-selected when HCI adapter or Ubertooth is present. |
-
-### Extended Hardware Stages (opt-in)
-
-_These stages need extra hardware beyond the core WHAD dongles. Each self-skips
-with a warning if its tool/board is absent. All are opt-in — include them in
-`--stages` or use `--opt-in`._
-
-| # | Name | Mode | Hardware | What it does |
-|---|------|------|----------|-------------|
-| 27 | RTL-SDR Sub-GHz Decode | Passive | RTL-SDR + `rtl_433` | Hops 315/433/868/915 MHz and **decodes** protocols (not just energy). Flags fixed-code OOK remotes as replayable, rolling-code as recorded-only, and sensor/TPMS telemetry sent in the clear. |
-| 28 | Sniffle BLE Sniffing | Passive | TI CC1352 + Sniffle fw | Captures BLE to PCAP with reliable connection-following. Reports connections followed, pairing/encryption setup captured, and any plaintext data PDUs. Strengthens S2 and the S20 hijack. |
-| 29 | BrakTooth PoC Runner | **Active** | ESP32 + BrakTooth fw | Runs the public BrakTooth BR/EDR PoC suite against an **authorised target only** and reports whether it crashed or misbehaved — proving the CVE family rather than assuming it. Requires `config.BRAKTOOTH_TARGET` or `--target`. |
-| 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies a presented card. Flags 125 kHz fixed-ID tags (EM410x/HID Prox) as cloneable, and MIFARE Classic cards with default keys or recoverable Crypto1 keys. |
-
-> [!NOTE]
-> Stages 27–30 are new and their live-RF paths are pending on-air verification on
-> the bench. The parsing and classification logic is unit-tested; see
-> [docs/HARDWARE.md](docs/HARDWARE.md) and `docs/TODO.md`.
-
-### GATT Shell
-
-Available after Stage 5 enumeration or a Stage 20 hijack.
-
-| Command | Description |
-|---------|-------------|
-| `read <handle>` | ATT Read Request — hex output |
-| `write <handle> <hex>` | ATT Write Request |
-| `wnr <handle> <hex>` | Write then read-back for confirmation |
-| `sub <handle>` | Enable notifications |
-| `unsub <handle>` | Disable notifications |
-| `notify <handle>` | Harvest one notification value |
-| `info` | Print full GATT profile table |
-| `connupdate <ms> [lat] [to_ms]` | LL Connection Parameter Update |
-| `whack` | Oscillate interval 7.5 ms ↔ 4000 ms × 5 rounds (stress test) |
-| `pyshell` | Python REPL with `central`, `periph_dev`, `target` in scope |
-| `quit` | Disconnect and exit |
-
-**Shell keyboard shortcuts** (TUI mode only):
-
-| Key | Action |
-|-----|--------|
-| `Ctrl+C` | Disconnect and return to dashboard |
-| `Ctrl+L` | Clear shell log |
+Every opt-in stage shows a full-screen confirmation before any RF transmission. The operator must choose **proceed**, **skip**, or **abort**. There is no default.
 
 ---
 
-## Auto Stage Selection
+## CLI reference
 
-When `--stages auto` (default), hardware capabilities determine the stage list:
+```
+python morpho.py [OPTIONS]
+```
 
-| Capability | Stages selected |
-|-----------|----------------|
+| Flag | Short | Default | What it does |
+|------|-------|---------|-------------|
+| `--name` | `-n` | `unnamed` | Engagement name for reports |
+| `--location` | `-l` | _(empty)_ | Physical location being tested |
+| `--engagement` | `-e` | _(auto)_ | Engagement ID (auto-generated UUID if omitted) |
+| `--interface` | `-i` | `uart0` | Primary BLE WHAD interface |
+| `--esb-interface` | | _(auto)_ | ESB/Unifying interface (auto-detects `rfstorm0`) |
+| `--phy-interface` | | _(auto)_ | Sub-GHz PHY interface (auto-detects `yardstickone0`) |
+| `--ubertooth-interface` | | _(auto)_ | Passive BLE sniffer (auto-detects `ubertooth0`) |
+| `--proxy-interface` | | `hci0` | Second interface for the Stage 6 MITM proxy |
+| `--stages` | | `auto` | Comma-separated stage numbers, or `auto` |
+| `--opt-in` | | off | Include all opt-in stages (each still needs gate confirmation) |
+| `--no-gate` | | off | Skip the active-stage confirmation prompts |
+| `--target` | | _(none)_ | Focus on one BD address (can be repeated) |
+| `--scan-duration` | | `60` | Stage 1 BLE scan duration in seconds |
+| `--plain` | | off | No TUI — use stdin prompts (for SSH or scripting) |
+| `--redact` | | off | Replace MACs and names in all output |
+| `--debug` | | off | Enable DEBUG-level logging |
+
+### Examples
+
+```bash
+# TUI mode (default when stdout is a terminal)
+python morpho.py
+
+# TUI with pre-filled fields
+python morpho.py -n "Lobby-Floor1" -l "Building A"
+
+# Plain mode for SSH
+python morpho.py --plain -n "Lobby-Floor1" -l "Building A"
+
+# Pick specific stages
+python morpho.py --plain -n "Lobby-Floor1" --stages 1,2,5,7,8
+
+# Include all opt-in stages (gate prompts still appear)
+python morpho.py -n "Lobby-Floor1" --opt-in
+
+# Focus on one target
+python morpho.py -n "Lobby-Floor1" --target <target-addr>
+
+# ESB and Sub-GHz only (no BLE dongle needed)
+python morpho.py -n "Lobby-Floor1" --stages 10,14,17
+
+# Long scan, no prompts (scripted use)
+python morpho.py -n "Lobby-Floor1" --scan-duration 300 --no-gate
+
+# Debug logging
+python morpho.py -n "Lobby-Floor1" --debug
+```
+
+---
+
+## Stages
+
+### BLE (uart0 / nRF52840)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 1 | Environment Mapping | Passive | Scans BLE advertisements, classifies devices, and scores risk 0–10. Ubertooth supplements range when connected. |
+| 2 | Connection Intelligence | Passive | Sniffs `CONNECT_IND` packets and extracts pairing keys (LTK/IRK/CSRK) with `wanalyze`. Recovers GATT profiles from PCAP. |
+| 3 | Identity Cloning | Active | Clones a target's BD address and GATT profile as a rogue peripheral. Records central writes. Optional transparent relay via `wble-spawn`. |
+| 4 | Reactive Jamming | **Opt-in** | Disrupts BLE advertising or connections with `reactive_jam`. Target chosen at runtime. |
+| 5 | GATT Enum + Shell | Active | Connects, enumerates the full GATT profile, reads Battery/DIS/HR services, and opens a [GATT shell](#gatt-shell). MTU negotiated to 247. |
+| 6 | MITM Proxy | **Opt-in** | Transparent BLE man-in-the-middle via `wble-proxy`. Optional link-layer mode intercepts all L2CAP traffic. Needs two RF interfaces. |
+| 7 | GATT Fuzzer | Active | Sends oversized and malformed payloads to every writable handle. Records which handles enforce validation. |
+| 8 | Semantic PoC | Active | Targeted GATT writes: device rename (0x2A00), alert trigger (0x2A06), HR control reset (0x2A39), proprietary channel probing, raw ATT PDU probe, and inline LESC pairing escalation. |
+| 9 | Packet Injection | **Opt-in** | ADV flood/replay via `wsniff`+`winject`, or InjectaBLE PDU injection into a live connection using Stage 2 channel parameters. |
+| 13 | SMP Pairing Scan | Active | Tests four pairing modes (LESC/Legacy with Just Works/Bonding). Extracts distributed keys from the security database. |
+| 16 | L2CAP CoC | **Opt-in** | Tests LE L2CAP Connection-Oriented Channels. Probes PSMs 0x0023–0x00FF for unauthenticated channels and fuzzes accepted ones with malformed SDUs. |
+| 20 | Connection Hijacker | **Opt-in** | InjectaBLE technique: syncs to a live BLE connection from Stage 2 parameters, evicts the central via `LL_TERMINATE`, and opens a [GATT shell](#gatt-shell). The dongle must support `can_reactive_jam`. |
+
+### 802.15.4 (uart0 / nRF52840)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 11 | ZigBee Recon | Passive/Active | Passive channel survey, PAN ID extraction, auto-decrypt, and key recovery. Active modes: rogue coordinator (opens join window, captures keys) and end-device join (proves open association). |
+| 12 | PHY ISM Survey | Passive | Sweeps 2402–2480 MHz in 2 MHz steps. Aggregates into 5 MHz bands with packet count and peak RSSI. Also probes 433/868/915 MHz for LoRa. |
+| 23 | Raw 802.15.4 Survey | Passive | Full 16-channel (11–26) scan. Classifies each frame as ZigBee, Thread, WirelessHART, RF4CE, or Unknown. Auto-selected with Stage 11. |
+
+### ESB / Unifying (rfstorm0, falls back to uart0)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 10 | Unifying / MouseJack | Active | Passive scan + keylog + pairing key recovery. MouseJack keystroke injection. DuckyScript playback. Mouse move+click injection. |
+| 14 | ESB Raw Scan | Passive | All-channel ESB scan. Flags low-entropy (plaintext) payloads. |
+| 18 | ESB PRX/PTX Active | **Opt-in** | PRX: listens as Primary Receiver with ACK payloads. PTX: `synchronize()` then `send_data()` to inject unauthenticated frames. |
+| 19 | Unifying Python API | **Opt-in** | Mouse and keyboard injection via the WHAD Unifying Python API. DuckyScript parser (STRING/ENTER/DELAY/modifiers). |
+| 22 | RF4CE Recon | **Opt-in** | Scans 802.15.4 channels 15, 20, 25 (RF4CE band plan). Identifies remote control pairing frames and records node addresses. |
+
+### LoRaWAN (external LoRa radio)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 15 | LoRaWAN Recon | Passive | Captures JoinRequest (DevEUI, AppEUI, DevNonce) and DataUp frames. Tests DevNonce replay. |
+
+### Sub-GHz (yardstickone0 / rfcat)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 17 | Sub-GHz PHY Survey | **Opt-in** | GFSK sweep across 300–928 MHz with protocol hints (Z-Wave, 433 MHz remotes, LoRa, TPMS). OOK/ASK pass at 315, 433, 434, 868, 915 MHz. |
+| 25 | Sub-GHz Spectrum Survey | Passive | RSSI sweep across ISM bands using rfcat. |
+| 26 | Sub-GHz Capture + Replay | **Opt-in** | Captures OOK/ASK/FSK signals and replays them. De Bruijn brute-force for fixed-code remotes. |
+
+### 2.4 GHz HID (nRF Research Firmware dongle)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 24 | MouseJack HID Recon | **Opt-in** | Promiscuous 2.4 GHz scan for HID devices. |
+
+### Bluetooth Classic (hci / ubertooth0)
+
+| # | Name | Mode | What it does |
+|---|------|------|-------------|
+| 21 | BR/EDR Scout | Passive/Active | `hcitool inquiry` discovers BR/EDR devices. `sdptool browse` enumerates services and flags risky profiles (SPP, OBEX Push/FTP, BNEP/PAN). Ubertooth passive piconet sniff when connected. |
+
+### Extended hardware stages
+
+These stages need extra hardware beyond the core WHAD dongles. Each one checks for its tool at startup and skips itself with a warning if the tool or board is absent. All are opt-in.
+
+| # | Name | Mode | Hardware | What it does |
+|---|------|------|----------|-------------|
+| 27 | RTL-SDR Sub-GHz Decode | Passive | RTL-SDR + `rtl_433` | Hops 315/433/868/915 MHz and decodes protocols (not just energy). Flags fixed-code OOK remotes as replayable, rolling-code as recorded-only, and sensor/TPMS telemetry sent in the clear. |
+| 28 | Sniffle BLE Sniff | Passive | TI CC1352 + Sniffle fw | Captures BLE to PCAP with connection-following across all 37 data channels. Reports connections, pairing/encryption setup, and plaintext data PDUs. Strengthens Stage 2 and the Stage 20 hijack. |
+| 29 | BrakTooth PoC Runner | **Active** | ESP32 + BrakTooth fw | Runs the BrakTooth BR/EDR PoC suite against an authorized target and reports whether it crashed or misbehaved. Requires `config.BRAKTOOTH_TARGET` or `--target`. |
+| 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies a presented card. Flags 125 kHz fixed-ID tags (EM410x/HID Prox) as cloneable, and MIFARE Classic cards with default keys or recoverable Crypto1 keys. |
+
+> [!NOTE]
+> Stages 27–30 are built and unit-tested. Their live-RF paths have not yet been verified on real hardware. See [docs/HARDWARE.md](docs/HARDWARE.md) and [docs/TODO.md](docs/TODO.md).
+
+### GATT shell
+
+The GATT shell opens after Stage 5 enumeration or a Stage 20 hijack. It gives you direct read/write access to the target's GATT handles.
+
+| Command | What it does |
+|---------|-------------|
+| `read <handle>` | ATT Read Request (hex output) |
+| `write <handle> <hex>` | ATT Write Request |
+| `wnr <handle> <hex>` | Write then read back for confirmation |
+| `sub <handle>` | Enable notifications |
+| `unsub <handle>` | Disable notifications |
+| `notify <handle>` | Capture one notification value |
+| `info` | Print the full GATT profile table |
+| `connupdate <ms> [lat] [to_ms]` | LL Connection Parameter Update |
+| `whack` | Oscillate interval 7.5 ms to 4000 ms for 5 rounds (stress test) |
+| `pyshell` | Python REPL with `central`, `periph_dev`, `target` in scope |
+| `quit` | Disconnect and exit |
+
+In TUI mode, press `Ctrl+C` to disconnect and return to the dashboard, or `Ctrl+L` to clear the shell log.
+
+---
+
+## Auto stage selection
+
+When `--stages` is `auto` (the default), Morpho picks stages based on what hardware is connected:
+
+| Capability detected | Stages selected |
+|--------------------|----------------|
 | `can_scan` / `can_sniff` / `can_central` / `can_peripheral` | 1, 2, 3, 5, 7, 8, 13 |
 | `can_unifying` | 10 |
 | `can_esb` | 14 |
@@ -357,71 +358,79 @@ When `--stages auto` (default), hardware capabilities determine the stage list:
 | `can_lorawan` | 15 |
 | YardStickOne detected | 17 |
 | HCI adapter or Ubertooth detected | 21 |
-| `--opt-in` flag | + 4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30 |
 
-**Opt-in stages (4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30) are never auto-selected.** Use `--opt-in` or include them explicitly in `--stages`. Stages 27–30 need extra hardware (RTL-SDR, CC1352, ESP32, Proxmark3) and self-skip if their tool is missing.
+**Opt-in stages (4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30) are never auto-selected.** Use `--opt-in` to include them all, or list them explicitly with `--stages`. Stages 27–30 also need their specific hardware and self-skip if the tool is absent.
 
-Full hardware example:
+Example with a full hardware set:
 ```
-Auto:         1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 17, 21, 23
+Auto:          1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 17, 21, 23
 With --opt-in: all of the above + 4, 6, 9, 16, 18, 19, 20, 22
 ```
 
 ---
 
-## Device Classification
+## Device classification
 
-Stage 1 classifies every discovered device using a three-source chain:
+Stage 1 classifies every device using three sources, checked in this order:
 
-1. **OUI lookup** (`oui.csv`) — maps first 3 MAC bytes to IEEE vendor
-2. **SIG company ID** (`company_identifiers.yaml`) — manufacturer-specific AD record
-3. **Hardcoded fallback** (`config.COMPANY_IDS`) — supplemental entries
+1. **OUI lookup** (`oui.csv`) — maps the first 3 bytes of the MAC to an IEEE vendor.
+2. **SIG company ID** (`company_identifiers.yaml`) — matches the manufacturer-specific advertising record.
+3. **Hardcoded fallback** (`config.COMPANY_IDS`) — 30+ supplemental entries for common vendors.
 
 **Device classes:**
 
-| Class | Matched by |
-|-------|-----------|
-| `access_control` | lock, door, access, badge, gate, Schlage, August, Yale, Nuki… |
-| `medical` | patient, monitor, pump, SPO2, glucose, Omron, Withings… |
-| `industrial` | PLC, HMI, SCADA, relay, actuator, Modbus, gateway… |
-| `smart_home` | Govee, Philips Hue, LIFX, Wyze, Shelly, Tuya, SwitchBot… |
-| `mobile_device` | iPhone, iPad, Galaxy, Pixel, AirPods, Apple Watch… |
-| `peripheral` | Razer, Logitech, keyboard, earbud, headset, Jabra, Bose… |
-| `sensor` | HVAC, temp, humid, smoke, Ruuvi, SensorPush, BTHome… |
+| Class | Matched by (examples) |
+|-------|----------------------|
+| `access_control` | lock, door, access, badge, gate, Schlage, August, Yale, Nuki |
+| `medical` | patient, monitor, pump, SPO2, glucose, Omron, Withings |
+| `industrial` | PLC, HMI, SCADA, relay, actuator, Modbus, gateway |
+| `smart_home` | Govee, Philips Hue, LIFX, Wyze, Shelly, Tuya, SwitchBot |
+| `mobile_device` | iPhone, iPad, Galaxy, Pixel, AirPods, Apple Watch |
+| `peripheral` | Razer, Logitech, keyboard, earbud, headset, Jabra, Bose |
+| `sensor` | HVAC, temp, humid, smoke, Ruuvi, SensorPush, BTHome |
 
-Priority: **name pattern → manufacturer pattern → service UUID**. Unmatched devices are tagged `unknown`.
+Priority order: name pattern, then manufacturer pattern, then service UUID. Devices that match nothing are tagged `unknown`.
 
-**Risk scoring (0–10):** factors in device class, connectable flag, address type (public +1), RSSI proximity, and high-value name hits (+3). Devices scoring ≥ 8 are marked **CRIT** in the target selection modal.
+**Risk scoring (0–10):** factors include device class, connectable flag, address type (public addresses add 1 point), RSSI proximity, and high-value name matches (add 3 points). Devices that score 8 or higher show as **CRIT** in the target selection modal.
 
 ---
 
 ## Configuration
 
-Edit [`config.py`](config.py) to change defaults. CLI flags override config at runtime.
+Edit `config.py` to change defaults. CLI flags override config values at runtime.
 
-| Variable | Default | Description |
+| Variable | Default | What it does |
 |----------|---------|-------------|
 | `INTERFACE` | `uart0` | Primary BLE dongle |
 | `ESB_INTERFACE` | auto | ESB/Unifying dongle |
 | `PHY_SUBGHZ_INTERFACE` | auto | Sub-GHz PHY dongle |
 | `UBERTOOTH_INTERFACE` | auto | Passive BLE sniffer |
-| `PROXY_INTERFACE` | `hci0` | Second interface for S6 MITM proxy |
-| `SCAN_DURATION` | `60` | S1 BLE scan duration (seconds) |
-| `RSSI_MIN_FILTER` | `0` | Ignore devices weaker than N dBm (`0` = off) |
-| `ACTIVE_GATE` | `True` | Require confirmation before active stages |
-| `VERBOSE_MODE` | `False` | Print WHAD narration lines (training/classroom mode) |
-| `S3_SPAWN_MODE` | `False` | Transparent `wble-spawn` relay in S3 instead of static clone |
+| `PROXY_INTERFACE` | `hci0` | Second interface for the Stage 6 MITM proxy |
+| `SCAN_DURATION` | `60` | Stage 1 BLE scan duration (seconds) |
+| `RSSI_MIN_FILTER` | `0` | Ignore devices weaker than this dBm value (0 = off) |
+| `ACTIVE_GATE` | `True` | Show confirmation prompts before active stages |
+| `VERBOSE_MODE` | `False` | Print WHAD narration lines (for training or classrooms) |
+| `S3_SPAWN_MODE` | `False` | Use `wble-spawn` transparent relay in Stage 3 instead of static clone |
 | `UNIFYING_LOCALE` | `us` | Keyboard locale for `wuni-keyboard -l` |
-| `UNIFYING_DUCKY_SCRIPT` | `None` | Path to DuckyScript file (S10/S19 ducky mode) |
-| `UNIFYING_KBD_TEXT` | `Hello from WHAD` | S19 keyboard injection text |
+| `UNIFYING_DUCKY_SCRIPT` | `None` | Path to a DuckyScript file for Stage 10/19 ducky mode |
+| `UNIFYING_KBD_TEXT` | `Hello from WHAD` | Text for Stage 19 keyboard injection |
 | `UNIFYING_SYNC_TIMEOUT` | `15` | Seconds to wait for `synchronize()` |
-| `ESB_PRX_TIMEOUT` | `30` | S18 PRX listen window (seconds) |
-| `ESB_PTX_PAYLOAD` | `050000000000` | S18 PTX injection payload (hex) |
-| `SUBGHZ_SWEEP_SECS` | `120` | S17 total sweep budget |
-| `SUBGHZ_PER_FREQ_SECS` | `2` | S17 dwell time per frequency |
-| `LORAWAN_REGION` | `EU868` | S15 LoRaWAN regional plan (`EU868` or `US915`) |
-| `ZIGBEE_COORD_SECS` | `60` | S11 coordinator join window (seconds) |
-| `RF4CE_SNIFF_SECS` | `30` | S22 dwell per channel |
+| `ESB_PRX_TIMEOUT` | `30` | Stage 18 PRX listen window (seconds) |
+| `ESB_PTX_PAYLOAD` | `050000000000` | Stage 18 PTX injection payload (hex) |
+| `SUBGHZ_SWEEP_SECS` | `120` | Stage 17 total sweep budget (seconds) |
+| `SUBGHZ_PER_FREQ_SECS` | `2` | Stage 17 dwell time per frequency |
+| `LORAWAN_REGION` | `EU868` | Stage 15 LoRaWAN regional plan (`EU868` or `US915`) |
+| `ZIGBEE_COORD_SECS` | `60` | Stage 11 coordinator join window (seconds) |
+| `RF4CE_SNIFF_SECS` | `30` | Stage 22 dwell per channel |
+| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Stage 27 band centers in MHz |
+| `RTL433_DWELL_SECS` | `30` | Stage 27 seconds per frequency |
+| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | Stage 28 CC1352 serial port |
+| `SNIFFLE_CAPTURE_SECS` | `60` | Stage 28 capture window (seconds) |
+| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | Stage 29 ESP32 serial port |
+| `BRAKTOOTH_TARGET` | `None` | Stage 29 authorized target BD address (required) |
+| `BRAKTOOTH_TIMEOUT` | `120` | Stage 29 PoC suite timeout (seconds) |
+| `PROXMARK_AUTOPWN` | `True` | Stage 30: attempt MIFARE Classic key recovery |
+| `PROXMARK_CMD_TIMEOUT` | `30` | Stage 30 per-command timeout (seconds) |
 
 ---
 
@@ -429,20 +438,26 @@ Edit [`config.py`](config.py) to change defaults. CLI flags override config at r
 
 | Artifact | Location |
 |----------|----------|
-| SQLite findings DB | `./findings.db` |
+| SQLite findings database | `./findings.db` |
 | Markdown report | `./reports/report_<eng_id>.md` |
 | JSON report | `./reports/report_<eng_id>.json` |
 | SARIF 2.1.0 report | `./reports/report_<eng_id>.sarif` |
 | Per-stage PCAPs | `./pcaps/<eng_id>/s<N>_<addr>.pcap` |
-| S5 GATT profiles | `./reports/s5_profile_<addr>_<eng_id>.json` |
-| S10 Unifying PCAP | `./pcaps/s10_unifying_<eng_id>_<addr>.pcap` |
+| GATT profiles (Stage 5) | `./reports/s5_profile_<addr>_<eng_id>.json` |
+| Unifying PCAP (Stage 10) | `./pcaps/s10_unifying_<eng_id>_<addr>.pcap` |
+
+Every finding in the reports carries a **confidence** level (confirmed, likely, or potential), a **CWE** identifier, and a **CVSS v3.1** score.
+
+- **Confirmed** means the attack succeeded or key material was captured on the air.
+- **Potential** means a vulnerable-looking service was seen but not actively proven. Triage these before prioritizing.
+- CVSS scores marked *(nominal)* are band midpoints from the qualitative severity. For findings with a CVE, the linked NVD entry is the authoritative score.
 
 ---
 
-## Finding Types
+## Finding types
 
 <details>
-<summary>Expand full findings table</summary>
+<summary>All finding types (click to expand)</summary>
 
 | Finding | Severity | Stage |
 |---------|----------|-------|
@@ -500,97 +515,58 @@ Edit [`config.py`](config.py) to change defaults. CLI flags override config at r
 
 </details>
 
-Every finding in the Markdown, JSON, and SARIF reports now also carries a
-**confidence** (confirmed / likely / potential), a **CWE**, and a **CVSS v3.1**
-figure. Confidence is reported separately from severity: *confirmed* means an
-action was demonstrated or material captured on the air; *potential* means a
-vulnerable-looking service was seen but not actively proven (triage these before
-prioritising). CVSS marked *(nominal)* is the band midpoint from the qualitative
-severity — for findings with a CVE, the linked NVD entry is the authoritative
-score.
-
 ---
 
 ## Troubleshooting
 
-**`whadup: command not found`**
-```bash
-source .venv/bin/activate
-```
+**`whadup: command not found`** — The virtual environment is not active. Run `source .venv/bin/activate`.
 
-**`Permission denied: /dev/ttyACM0`**
-```bash
-sudo usermod -aG dialout $USER && newgrp dialout
-```
+**`Permission denied: /dev/ttyACM0`** — Your user is not in the `dialout` group. Run `sudo usermod -aG dialout $USER && newgrp dialout`.
 
-**`WhadDeviceTimeout` at startup**
-The ButteRFly firmware does not re-emit DeviceReady after boot, so `reset()` times out. The framework patches `reset()` to a no-op and handles this automatically — it's expected behaviour.
+**`WhadDeviceTimeout` at startup** — The ButteRFly firmware does not re-send DeviceReady after boot, so `reset()` times out. Morpho patches `reset()` to a no-op and handles this automatically. This message is expected.
 
-**TUI rendering issues over SSH**
-```bash
-export TERM=xterm-256color
-# Or use plain mode:
-python morpho.py --plain --stages 1,2,5 --no-gate
-```
+**TUI garbled over SSH** — Set `export TERM=xterm-256color`, or use plain mode: `python morpho.py --plain --stages 1,2,5 --no-gate`.
 
-**No BLE dongle — only rfstorm0 / yardstickone0 connected**
-BLE stages are skipped with a warning. ESB and sub-GHz stages run normally.
+**No BLE dongle connected (only rfstorm0 or yardstickone0)** — BLE stages are skipped with a warning. ESB and Sub-GHz stages run normally.
 
-**Stage 5/7 — "No characteristics parsed"**
-Target may not support the `wble-central profile` format. Stage 8 self-profiles via the Python WHAD API and will still attempt semantic PoC writes.
+**Stage 5/7: "No characteristics parsed"** — The target may not support the `wble-central profile` format. Stage 8 uses the Python WHAD API to self-profile and will still attempt its writes.
 
-**Stage 10 — no Unifying devices found**
-`wuni-scan` exits quickly when no devices are present. The scanner restarts for the full `UNIFYING_SNIFF_SECS` window. Verify the dongle is `rfstorm0` (`whadup`) and devices are actively transmitting.
+**Stage 10: no Unifying devices found** — `wuni-scan` exits when no devices are present and restarts for the full scan window. Confirm the dongle is `rfstorm0` with `whadup` and that the target device is actively transmitting.
 
-**Stage 14 — ESB Scanner TypeError on nRF52840**
-Known WHAD v1.2.x bug. The framework monkey-patches `Connector.sniff()` to absorb the extra kwargs. For reliable ESB scanning, use an RfStorm dongle — it uses `whad.esb.Sniffer` which does not have this issue.
+**Stage 14: ESB Scanner TypeError on nRF52840** — This is a known WHAD v1.2.x bug. Morpho monkey-patches `Connector.sniff()` to absorb the extra kwargs. For ESB scanning without the bug, use an RfStorm dongle — it uses `whad.esb.Sniffer` which is not affected.
 
-**Stage 18/19 — `synchronize()` fails**
-The target device must be actively transmitting. Ensure the dongle is within ~10 m and the device is in use (mouse moving, keyboard typing).
+**Stage 18/19: `synchronize()` fails** — The target must be actively transmitting. Keep the dongle within about 10 meters and make sure the device is in use (mouse moving, keyboard typing).
 
-**Stage 20 — hijack never syncs**
-The InjectaBLE technique requires the target connection to still be active and within range. S2 must have captured valid connection parameters (AA, CRC init, channel map, hop) within the same session. The dongle must support `can_reactive_jam`.
+**Stage 20: hijack never syncs** — The InjectaBLE technique needs the target connection to still be active and in range. Stage 2 must have captured valid connection parameters (access address, CRC init, channel map, hop interval) in the same session. The dongle must support `can_reactive_jam`.
 
-**Stage 21 — `hcitool: command not found`**
-```bash
-sudo apt install bluez
-# For Ubertooth sniffing:
-sudo apt install ubertooth
-```
+**Stage 21: `hcitool: command not found`** — Install BlueZ: `sudo apt install bluez`. For Ubertooth sniffing, also install `sudo apt install ubertooth`.
 
-**All devices classified as `mobile_device`**
-`company_identifiers.yaml` may be matching too broadly on manufacturer-specific AD records (e.g. `0x004C` for iBeacon). Remove the file to fall back to OUI-based classification, which is more reliable for device class identification.
+**All devices classified as `mobile_device`** — The `company_identifiers.yaml` file may be matching too broadly on manufacturer-specific advertising records (for example, company ID `0x004C` matches all Apple iBeacons). Remove the file to fall back to OUI-based classification.
 
+---
 
 ## Legal
 
-This software is provided for authorized security research and professional penetration testing only.
+Morpho is for authorized security testing and professional penetration testing only. You are responsible for how you use it.
 
-You are solely responsible for how you use this tool.
+Running Morpho against wireless devices, networks, or infrastructure you do not own or lack written authorization to test may violate:
 
-Operating Morpho against wireless devices, networks, or infrastructure you do not own or lack explicit written authorization to test may violate one or more of the following, depending on jurisdiction:
+- **United States:** Computer Fraud and Abuse Act (18 U.S.C. 1030), Electronic Communications Privacy Act (18 U.S.C. 2510–2523), FCC Part 15 / Part 97
+- **European Union:** Directive on Attacks Against Information Systems (2013/40/EU) and national implementations
+- **United Kingdom:** Computer Misuse Act 1990
+- **Canada:** Criminal Code 342.1, 184, 193
+- **Australia:** Criminal Code Act 1995, 477–478
 
-- United States: Computer Fraud and Abuse Act (18 U.S.C. § 1030), Electronic Communications Privacy Act (18 U.S.C. §§ 2510–2523), FCC Part 15 / Part 97 regulations
-- European Union: Directive on Attacks Against Information Systems (2013/40/EU), national implementations thereof
-- United Kingdom: Computer Misuse Act 1990
-- Canada: Criminal Code §§ 342.1, 184, 193
-- Australia: Criminal Code Act 1995 §§ 477–478
+RF transmission may also implicate spectrum licensing law independent of computer crime statutes.
 
-RF transmission may additionally implicate spectrum licensing law independent of computer crime statutes.
-
-The authors, contributors, and distributors of Morpho:
-
-- Make no warranty, express or implied, regarding fitness for any purpose
-Accept no liability for damages, legal consequences, or harm arising from use or misuse
-
-- Do not endorse or authorize any use that violates applicable law or third-party rights
+The authors, contributors, and distributors of Morpho make no warranty, express or implied, regarding fitness for any purpose. They accept no liability for damages, legal consequences, or harm from use or misuse, and do not endorse any use that violates applicable law.
 
 Before using this tool:
 
-- Obtain written authorization scoped to specific devices, frequency bands, and time windows
-- Confirm RF transmission is permitted in your jurisdiction and location
-- Coordinate with facility owners, RF spectrum regulators, and legal counsel as appropriate
+1. Obtain written authorization scoped to specific devices, frequency bands, and time windows.
+2. Confirm that RF transmission is permitted in your jurisdiction and location.
+3. Coordinate with facility owners, spectrum regulators, and legal counsel as appropriate.
 
-This software is released under the MIT License. See LICENSE for terms.
+This software is released under the MIT License. See `LICENSE` for terms.
 
 If you are unsure whether your intended use is lawful, do not proceed.

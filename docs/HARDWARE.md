@@ -1,79 +1,105 @@
-# Hardware setup — Phase 2 stages
+# Hardware setup
 
-`./scripts/install.sh` installs the host tools and Python deps and clones the
-source-build tools into `tools/`. It cannot flash firmware onto a board that
-isn't connected, so the per-board steps below are yours to run once the hardware
-is on the bench. Every Phase 2 stage self-skips with a warning if its tool or
-board is missing, so a partial setup still runs the rest of the framework.
+`./scripts/install.sh` installs the host tools and Python dependencies and clones the source-build tools into `tools/`. It cannot flash firmware onto a board that is not plugged in, so the per-board steps below are yours to run once the hardware is on the bench.
 
-Current status: the stage logic (parsing, classification, findings) is
-unit-tested, but the live-RF path of each stage below has **not yet been run
-against real hardware**. Treat a stage as proven only after an on-air run
-against a known target (see `docs/TODO.md`, "Verification debt").
+Every stage checks for its tool at startup. If a tool or board is missing, the stage skips itself with a warning and the rest of the run continues.
+
+Stages 27–30 are built and unit-tested. Their live-RF paths have **not yet been verified on real hardware**. Treat a stage as proven only after you run it on the air against a known target. See [TODO.md](TODO.md) for the verification checklist.
 
 ---
 
-## Stage 27 — RTL-SDR sub-GHz decode (`rtl_433`)
+## Stage 27 — RTL-SDR Sub-GHz decode (rtl_433)
 
-- **Hardware:** any RTL2832U RTL-SDR (RTL-SDR Blog V4 recommended) + an antenna
-  for the band you care about (433/868/915 MHz).
-- **Tools (installed by the script):** `rtl_433`, `librtlsdr`, `urh`.
-- **Setup:** plug in, then confirm the radio is seen:
-  ```bash
-  rtl_test -t
-  ```
-- **Config (`config.py`):** `RTL433_DEVICE`, `RTL433_FREQS`, `RTL433_DWELL_SECS`.
-- **Run:** `python morpho.py --stages 27 --opt-in`
+**Hardware:** any RTL2832U-based RTL-SDR dongle (RTL-SDR Blog V4 recommended) and an antenna for the band you are testing (433, 868, or 915 MHz).
 
-No firmware flashing — the RTL-SDR is receive-only.
+**Tools (installed by the script):** `rtl_433`, `librtlsdr`, `urh`.
+
+**Setup:** plug in the dongle and confirm the radio is detected:
+
+```bash
+rtl_test -t
+```
+
+**Config (`config.py`):**
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `RTL433_DEVICE` | `"0"` | RTL-SDR device index or serial number for the `-d` flag |
+| `RTL433_FREQS` | `[315, 433.92, 868, 915]` | Band centers in MHz to hop across |
+| `RTL433_DWELL_SECS` | `30` | Seconds to listen on each frequency |
+
+**Run:** `python morpho.py --stages 27 --opt-in`
+
+No firmware flashing is needed. The RTL-SDR is receive-only.
+
+---
 
 ## Stage 28 — Sniffle BLE sniffing (TI CC1352)
 
-- **Hardware:** TI CC1352 / CC26x2 board — CatSniffer, SONOFF CC2652P, or TI
-  LAUNCHXL-CC26X2R1.
-- **Tools:** cloned to `tools/Sniffle`. Flash the Sniffle firmware to the board
-  following the Sniffle README (`tools/Sniffle/README.md`).
-- **Config:**
-  ```python
-  SNIFFLE_RECEIVER = "<repo>/tools/Sniffle/python_cli/sniff_receiver.py"
-  SNIFFLE_DEVICE   = "/dev/tty.usbmodemXXXX"   # the CC1352 serial port
-  ```
-- **Run:** `python morpho.py --stages 28 --opt-in`
+**Hardware:** a TI CC1352 or CC26x2 board. CatSniffer, SONOFF CC2652P, and the TI LAUNCHXL-CC26X2R1 all work.
 
-Parsing the capture needs `scapy` with BTLE layers (installed by the script).
+**Tools:** cloned to `tools/Sniffle` by the install script. Flash the Sniffle firmware to the board by following the instructions in `tools/Sniffle/README.md`.
 
-## Stage 29 — BrakTooth BR/EDR PoC runner (ESP32)
+**Config (`config.py`):**
 
-- **Hardware:** an ESP32 (ESP32-WROVER) as the attacker board, plus an
-  authorised BR/EDR **target** device to test.
-- **Tools:** cloned to `tools/braktooth`; `esptool` (installed by the script)
-  flashes the ESP32. Build the host tool and flash the attacker firmware per that
-  repo's instructions.
-- **Config:** `BRAKTOOTH_BIN` (host binary), `BRAKTOOTH_TARGET` (authorised
-  target BD address — the stage refuses to run without one), `BRAKTOOTH_TIMEOUT`.
-- **Run:** `python morpho.py --stages 29 --opt-in --target <authorised-target-addr>`
-- **Note:** this is an active stage behind the confirmation gate. Only run it
-  against a device you are authorised to crash-test. The output-marker parser is
-  best-effort and must be confirmed against the real BrakTooth output on first
-  bench run (markers live in `stages/s29_braktooth.py` `_OUTCOME_MARKERS`).
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `SNIFFLE_RECEIVER` | `None` (searches PATH) | Full path to Sniffle's `sniff_receiver.py` |
+| `SNIFFLE_DEVICE` | `/dev/ttyACM0` | Serial port of the CC1352 running Sniffle firmware |
+| `SNIFFLE_CAPTURE_SECS` | `60` | Capture window in seconds |
 
-## Stage 30 — Proxmark3 NFC/RFID (`pm3`)
+**Run:** `python morpho.py --stages 28 --opt-in`
 
-- **Hardware:** Proxmark3 RDV4 or Easy.
-- **Tools:** `proxmark3` client (brew installs it; on Linux build from source —
-  the script prints the link).
-- **Setup:** confirm the client talks to the device:
-  ```bash
-  pm3 --version
-  ```
-- **Config:** `PROXMARK_AUTOPWN` (attempt MIFARE key recovery), `PROXMARK_CMD_TIMEOUT`,
-  `PROXMARK_AUTOPWN_TIMEOUT`.
-- **Run:** present a card to the antenna, then
-  `python morpho.py --stages 30 --opt-in`
+The capture parser needs `scapy` with BTLE layers (installed by the script).
 
 ---
 
-## Already supported (core)
+## Stage 29 — BrakTooth BR/EDR PoC runner (ESP32)
+
+**Hardware:** an ESP32-WROVER as the attacker board, plus an authorized BR/EDR target device to test against.
+
+**Tools:** cloned to `tools/braktooth` by the install script. `esptool` (also installed) flashes the ESP32. Build the host tool (`bt_exploiter`) and flash the attacker firmware by following that repo's instructions.
+
+**Config (`config.py`):**
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `BRAKTOOTH_BIN` | `None` (searches PATH) | Path or name of the `bt_exploiter` binary |
+| `BRAKTOOTH_SERIAL` | `/dev/ttyUSB1` | Serial port of the ESP32 running BrakTooth firmware |
+| `BRAKTOOTH_TARGET` | `None` | Authorized target BD address (stage refuses to run without this) |
+| `BRAKTOOTH_TIMEOUT` | `120` | Seconds for the PoC suite |
+
+**Run:** `python morpho.py --stages 29 --opt-in --target <authorized-target-addr>`
+
+This is an active stage behind the confirmation gate. Only run it against a device you are authorized to crash-test. The output parser is best-effort and should be confirmed against the real `bt_exploiter` output on the first bench run. The outcome markers live in `stages/s29_braktooth.py` under `_OUTCOME_MARKERS`.
+
+---
+
+## Stage 30 — Proxmark3 NFC/RFID (pm3)
+
+**Hardware:** Proxmark3 RDV4 or Proxmark3 Easy.
+
+**Tools:** `proxmark3` client. On macOS, `brew install proxmark3` installs it. On Linux, build from source (the install script prints the link).
+
+**Setup:** confirm the client can talk to the device:
+
+```bash
+pm3 --version
+```
+
+**Config (`config.py`):**
+
+| Variable | Default | What it does |
+|----------|---------|-------------|
+| `PROXMARK_AUTOPWN` | `True` | Attempt MIFARE Classic key recovery when a MIFARE card is detected |
+| `PROXMARK_CMD_TIMEOUT` | `30` | Seconds per identify command |
+| `PROXMARK_AUTOPWN_TIMEOUT` | `300` | Seconds for `hf mf autopwn` (key recovery can be slow) |
+
+**Run:** present a card to the antenna, then `python morpho.py --stages 30 --opt-in`.
+
+---
+
+## Core hardware (already supported)
 
 | Board | Interface | Stages |
 |-------|-----------|--------|

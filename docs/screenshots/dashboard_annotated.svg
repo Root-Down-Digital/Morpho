@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1726 1220">
+  <defs>
+    <style>
+      .label { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 18px; font-weight: 700; }
+      .label-bg { rx: 6; ry: 6; }
+      .callout { stroke-width: 2.5; fill: none; rx: 6; ry: 6; }
+    </style>
+    <mask id="highlight-mask">
+      <rect width="1726" height="1220" fill="white"/>
+      <!-- Stage list cutout -->
+      <rect x="1" y="46" width="388" height="1050" fill="black" rx="4"/>
+      <!-- Log pane cutout -->
+      <rect x="391" y="46" width="426" height="1050" fill="black" rx="4"/>
+      <!-- Target table cutout -->
+      <rect x="830" y="46" width="878" height="1050" fill="black" rx="4"/>
+    </mask>
+  </defs>
+
+  <!-- Embed the raw dashboard screenshot -->
+  <image href="dashboard_raw.svg" x="0" y="0" width="1726" height="1148"/>
+
+  <!-- Dark overlay with cutouts for highlighted regions -->
+  <rect width="1726" height="1220" fill="rgba(0,0,0,0.55)" mask="url(#highlight-mask)"/>
+
+  <!-- Stage list highlight box + label -->
+  <rect class="callout" x="1" y="46" width="388" height="1050" stroke="#00ccff"/>
+  <rect class="label-bg" x="100" y="1096" width="195" height="30" fill="#00ccff"/>
+  <text class="label" x="197" y="1117" text-anchor="middle" fill="#000">A  Stage List</text>
+
+  <!-- Log pane highlight box + label -->
+  <rect class="callout" x="391" y="46" width="426" height="1050" stroke="#ffcc00"/>
+  <rect class="label-bg" x="502" y="1096" width="175" height="30" fill="#ffcc00"/>
+  <text class="label" x="590" y="1117" text-anchor="middle" fill="#000">B  Log Pane</text>
+
+  <!-- Target table highlight box + label -->
+  <rect class="callout" x="830" y="46" width="878" height="1050" stroke="#ff5577"/>
+  <rect class="label-bg" x="1155" y="1096" width="220" height="30" fill="#ff5577"/>
+  <text class="label" x="1265" y="1117" text-anchor="middle" fill="#000">C  Target Table</text>
+
+  <!-- Footer info -->
+  <rect x="0" y="1155" width="1726" height="65" fill="#0a0a0f"/>
+  <text font-family="'Fira Code', monospace" font-size="13" fill="#6090b0" x="20" y="1175">Ctrl+S focus stages  |  Ctrl+L toggle log  |  Ctrl+R redact  |  Ctrl+X skip  |  ? keybindings</text>
+  <text font-family="'Fira Code', monospace" font-size="13" fill="#555" x="20" y="1200">Three-panel dashboard during stage execution. Each panel updates in real time.</text>
+</svg>
