@@ -5,6 +5,8 @@ from rich.text import Text
 from textual.widget import Widget
 from textual.app import RenderResult
 
+from core import stage_catalog
+
 
 class StageState(Enum):
     PENDING  = "pending"
@@ -14,32 +16,15 @@ class StageState(Enum):
     ERROR    = "error"
 
 
-# All 23 stage labels — mirrors _STAGE_GROUPS in morpho.py
-_STAGE_LABELS: dict[int, str] = {
-    1:  "S01 env mapping",
-    2:  "S02 conn intel",
-    3:  "S03 identity clone",
-    4:  "S04 reactive jam*",
-    5:  "S05 gatt enum",
-    6:  "S06 mitm proxy*",
-    7:  "S07 gatt fuzzer",
-    8:  "S08 semantic poc",
-    9:  "S09 inject*",
-    10: "S10 unifying",
-    11: "S11 zigbee",
-    12: "S12 phy 2.4GHz",
-    13: "S13 smp pairing",
-    14: "S14 esb scan",
-    15: "S15 lorawan",
-    16: "S16 l2cap*",
-    17: "S17 sub-ghz*",
-    18: "S18 esb prx/ptx*",
-    19: "S19 unifying api*",
-    20: "S20 ble hijacker*",
-    21: "S21 br/edr",
-    22: "S22 rf4ce*",
-    23: "S23 raw 802.15.4",
-}
+def _build_labels() -> dict[int, str]:
+    out: dict[int, str] = {}
+    for m in stage_catalog.CATALOG:
+        marker = "*" if m.opt_in else " "
+        out[m.num] = f"S{m.num:02d}{marker}{m.label[:18]}"
+    return out
+
+
+_STAGE_LABELS: dict[int, str] = _build_labels()
 
 _STATE_MARKERS: dict[StageState, tuple[str, str]] = {
     StageState.PENDING:  ("░", "#555555"),
@@ -49,14 +34,19 @@ _STATE_MARKERS: dict[StageState, tuple[str, str]] = {
     StageState.ERROR:    ("✗", "bold #ff0000"),
 }
 
+_GROUP_ORDER: list[tuple[str, list[int]]] = [
+    (title, [m.num for m in members])
+    for title, members in stage_catalog.by_group()
+]
+
 
 class StageStatusWidget(Widget):
-    """Left panel: vertical list of stage status indicators."""
+    """Left panel: vertical list of stage status indicators, grouped by protocol."""
+
+    can_focus = True
 
     def __init__(self, requested_stages: set[int]) -> None:
         super().__init__()
-        # Empty set = auto-detect mode: all stages start PENDING (run_stages picks them).
-        # Non-empty set: requested stages PENDING, others SKIPPED.
         auto = not requested_stages
         self._states: dict[int, StageState] = {
             n: (StageState.PENDING if (auto or n in requested_stages) else StageState.SKIPPED)
@@ -68,15 +58,17 @@ class StageStatusWidget(Widget):
 
     def render(self) -> RenderResult:
         text = Text()
-        for num in sorted(_STAGE_LABELS):
-            label = _STAGE_LABELS[num]
-            state = self._states.get(num, StageState.SKIPPED)
-            marker, style = _STATE_MARKERS[state]
-            text.append(f" {marker} {label}\n", style=style)
+        for group_title, nums in _GROUP_ORDER:
+            short = group_title.split("·")[0].strip()[:22]
+            text.append(f" {short}\n", style="bold #2080b0")
+            for num in nums:
+                label = _STAGE_LABELS.get(num, f"S{num:02d}")
+                state = self._states.get(num, StageState.SKIPPED)
+                marker, style = _STATE_MARKERS[state]
+                text.append(f"  {marker} {label}\n", style=style)
         return text
 
     def set_stage_state(self, stage: int, state: StageState) -> None:
-        """Update a stage's state and redraw. Safe to call from event loop."""
         if stage in self._states:
             self._states[stage] = state
             self.refresh()

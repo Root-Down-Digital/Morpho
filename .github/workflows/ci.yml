@@ -14,8 +14,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test deps
-        run: python -m pip install --upgrade pip pytest
+        # textual (pure-Python) lets the launch-screen driver test run too; the
+        # WHAD/hardware stack is NOT needed — core, output and stage parser cores
+        # are all import-light.
+        run: python -m pip install --upgrade pip pytest "textual==0.89.0"
       - name: Run unit tests
-        # Core + output modules have no WHAD/hardware dependency, so the
-        # finding/report logic is fully testable in CI.
         run: python -m pytest tests/ -q

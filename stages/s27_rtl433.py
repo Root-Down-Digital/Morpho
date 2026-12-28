@@ -177,7 +177,7 @@ def _finding_for(entry: dict, engagement_id: str) -> Finding:
     )
 
 
-def _capture(device: str, freqs: list[int], dwell: int) -> list[dict]:
+def _capture(device: str, freqs: list[float], dwell: int) -> list[dict]:
     """Run rtl_433 and collect decoded records.
 
     UNVERIFIED on hardware. Hops each frequency for `dwell` seconds, parsing the
@@ -222,7 +222,7 @@ def tool_available() -> bool:
 
 
 def run(engagement_id: str, device: str | None = None,
-        freqs: list[int] | None = None, dwell: int | None = None) -> int:
+        freqs: list[float] | None = None, dwell: int | None = None) -> int:
     """Decode sub-GHz protocols with an RTL-SDR. Returns the finding count."""
     if not tool_available():
         log.warning(

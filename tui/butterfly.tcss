@@ -11,13 +11,19 @@ Screen {
     height: 1fr;
 }
 
-StageStatusWidget {
-    width: 26;
+#stage-scroll {
+    width: 32;
     height: 100%;
     background: #0a0a0f;
     border: solid #1a4060;
     border-title-color: #2080b0;
     border-title-style: bold;
+}
+
+StageStatusWidget {
+    width: 100%;
+    height: auto;
+    background: #0a0a0f;
     padding: 0;
 }
 
@@ -231,6 +237,51 @@ SelectTargetsModal {
     color: #c090e0;
     text-style: bold;
     margin-bottom: 1;
+}
+
+.targets-box > #sel-filter {
+    background: #07070d;
+    border: solid #3a1050;
+    color: #c090e0;
+    margin-bottom: 1;
+}
+
+.target-modal-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+.target-modal-actions > Button {
+    width: auto;
+    margin-right: 1;
+}
+
+KeybindingsOverlay {
+    align: center middle;
+}
+
+.keys-box {
+    border: solid #2080b0;
+    background: #0a0a0f;
+    color: #c0cfe0;
+    width: 64;
+    height: auto;
+    padding: 1 2;
+}
+
+.keys-title {
+    color: #2080b0;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+.keys-body {
+    color: #90a8c0;
+}
+
+#btn-close-keys {
+    margin-top: 1;
+    width: auto;
 }
 
 /* ── GATT Shell Screen (Hackers / 80s CRT aesthetic) ── */

@@ -1,0 +1,7 @@
+Sources:
+StageStatusWidget builds _states from stage_catalog.CATALOG | tui/widgets/stage_list.py:28
+StageState enum values PENDING RUNNING COMPLETE SKIPPED ERROR | tui/widgets/stage_list.py:11
+set_stage_state updates _states dict | tui/widgets/stage_list.py:71
+DashboardScreen composes StageStatusWidget in its panel layout | tui/screens/dashboard.py:48
+KeybindingsOverlay composes .keys-title and .keys-body | tui/screens/dashboard.py:410
+stage_catalog.CATALOG is tuple of all 30 stages | core/stage_catalog.py:49
