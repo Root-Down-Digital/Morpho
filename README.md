@@ -205,6 +205,8 @@ python morpho.py -n "Engagement1" --debug
 
 Morpho ships a Textual-based TUI by default when stdout is a TTY. Use `--plain` to disable it for SSH or headless use.
 
+The launch form groups stages by protocol (matching the stage groups above), marks each stage's mode and required hardware, dims stages whose hardware isn't detected, and has **Recommended / All / None** buttons for quick selection.
+
 ### Dashboard
 
 Three-panel live view during stage execution:

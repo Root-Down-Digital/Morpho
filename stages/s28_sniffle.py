@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import time
+from datetime import datetime
 from typing import Iterable
 
 from core.models import Finding
@@ -132,10 +134,15 @@ def _normalise_scapy(pcap_file: str) -> list[dict]:
     Returns [] if scapy or its BTLE layers are unavailable, so the stage degrades
     to "nothing captured" rather than crashing.
     """
+    # Sniffle writes DLT_BLUETOOTH_LE_LL_WITH_PHDR (256); scapy registers BTLE_RF
+    # for it and binds BTLE on top. The connect PDU class is BTLE_CONNECT_REQ
+    # (BTLE_CONNECT_IND does not exist). LL_ENC_REQ is a control PDU: BTLE_CTRL
+    # opcode 0x03. After encryption starts, opcode bytes are ciphertext and must
+    # not be trusted, so we stop reading opcodes for the rest of the connection.
     try:
         from scapy.all import rdpcap  # type: ignore
         from scapy.layers.bluetooth4LE import (  # type: ignore
-            BTLE_CONNECT_REQ, BTLE_DATA,
+            BTLE_CONNECT_REQ, BTLE_DATA, BTLE_CTRL,
         )
     except Exception:
         log.warning("[S28] scapy BTLE layers unavailable — cannot parse capture.")
@@ -152,13 +159,13 @@ def _normalise_scapy(pcap_file: str) -> list[dict]:
     for pkt in packets:
         if pkt.haslayer(BTLE_CONNECT_REQ):
             events.append({"type": EV_CONNECT})
+            enc_started = False
         elif pkt.haslayer(BTLE_DATA):
             data = pkt[BTLE_DATA]
             llid = getattr(data, "LLID", None)
             length = getattr(data, "len", 0) or 0
-            # LL_ENC_REQ is a control PDU (LLID 3) with opcode 0x03
-            raw = bytes(data.payload) if data.payload else b""
-            if llid == 3 and raw[:1] == b"\x03":
+            if not enc_started and llid == 3 and pkt.haslayer(BTLE_CTRL) \
+                    and getattr(pkt[BTLE_CTRL], "opcode", None) == 0x03:
                 enc_started = True
                 events.append({"type": EV_ENC_REQ})
             elif llid in (1, 2) and length > 0:
@@ -168,7 +175,14 @@ def _normalise_scapy(pcap_file: str) -> list[dict]:
 
 
 def _capture(device: str, duration: int, out_pcap: str) -> list[dict]:
-    """Run Sniffle to a PCAP for `duration` seconds, then normalise it. UNVERIFIED."""
+    """Run Sniffle to a PCAP for `duration` seconds, then normalise it. UNVERIFIED.
+
+    sniff_receiver.py has no duration flag: it follows connections by default and
+    stops on Ctrl-C, handling only KeyboardInterrupt. So we time the window and
+    send SIGINT (SIGTERM is NOT handled and would drop the capture). The caller
+    passes a fresh out_pcap path each run — Sniffle buffers writes to a file that
+    already exists and writes unbuffered only to a new one.
+    """
     cmd = _receiver_cmd()
     if cmd is None:
         return []
@@ -183,13 +197,13 @@ def _capture(device: str, duration: int, out_pcap: str) -> list[dict]:
     try:
         time.sleep(duration)
     finally:
-        proc.terminate()
+        proc.send_signal(signal.SIGINT)
         try:
-            proc.wait(timeout=3)
+            proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
     if not os.path.isfile(out_pcap):
-        log.info("[S28] Sniffle produced no capture file.")
+        log.info("[S28] Sniffle produced no capture file (board never synced?).")
         return []
     return _normalise_scapy(out_pcap)
 
@@ -208,7 +222,8 @@ def run(engagement_id: str, device: str | None = None,
     device = device or config.SNIFFLE_DEVICE
     duration = duration if duration is not None else config.SNIFFLE_CAPTURE_SECS
     config.PCAP_DIR.mkdir(parents=True, exist_ok=True)
-    out_pcap = str(config.PCAP_DIR / f"s28_sniffle_{engagement_id}.pcap")
+    stamp = datetime.utcnow().strftime("%Y%m%d%H%M%S")
+    out_pcap = str(config.PCAP_DIR / f"s28_sniffle_{engagement_id}_{stamp}.pcap")
 
     events = _capture(device, duration, out_pcap)
     summary = summarise(events)

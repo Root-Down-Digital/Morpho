@@ -44,24 +44,31 @@ log = get_logger("s27_rtl433")
 
 TOOL = "rtl_433"
 
-# Model-name substrings that identify a fixed-code OOK encoder. rtl_433 names
-# the decoder in the "model" field; these encoders have no cryptographic
-# protection, so a recorded burst replays forever.
+# Real rtl_433 "model" strings for fixed-code (no-crypto) remotes and security
+# sensors — a recorded burst replays forever. The PT2262/SC226x/EV1527 chip
+# family decodes as "Generic-Remote" in the built-in decoder; EV1527-* appear via
+# optional conf/ decoders. (Verified against merbanan/rtl_433 src/devices and the
+# rtl_433_tests sample recordings — there is no built-in "PT2262"/"Princeton"
+# model string.)
 _FIXED_CODE_MODELS: tuple[str, ...] = (
-    "PT2262", "PT2264", "EV1527", "Princeton", "Proove", "Nexa", "X10",
-    "Chuango", "Generic-Remote", "Interlogix", "DSC", "AlectoV1",
+    "Generic-Remote", "X10-RF", "X10-Security", "Interlogix-Security",
+    "Waveman-Switch", "HT680-Remote", "Kerui-Security", "Chamberlain-Code",
+    "Megacode-Remote", "Chuango-Security", "EV1527", "PT2262", "Nice-FLO",
+    "CAME", "Linear-",
 )
 
-# Rolling-code encoders — recorded but NOT flagged as replayable.
-_ROLLING_CODE_MODELS: tuple[str, ...] = ("KeeLoq", "Rolling")
+# Rolling-code encoders (Security+ / Microchip KeeLoq HCS) — NOT naive-replayable.
+_ROLLING_CODE_MODELS: tuple[str, ...] = (
+    "Secplus", "Microchip-HCS", "HCS200", "HCS301", "HCS361", "HCS362",
+    "KeeLoq", "Rolling",
+)
 
 # Telemetry field names that indicate sensor data readable in the clear.
+# (rtl_433 emits pressure_PSI / pressure_kPa with those exact casings.)
 _SENSOR_FIELDS: tuple[str, ...] = (
     "temperature_C", "temperature_F", "humidity", "pressure_kPa", "pressure_PSI",
     "wind_avg_km_h", "rain_mm", "moisture", "power_W", "energy_kWh",
 )
-# TPMS telemetry exposes vehicle tyre pressure + a per-sensor id (tracking).
-_TPMS_HINT = "TPMS"
 
 
 def _model_matches(model: str, needles: Iterable[str]) -> bool:
@@ -95,9 +102,15 @@ def device_key(rec: dict) -> str:
 
 
 def classify(rec: dict) -> tuple[str, str]:
-    """Return (finding_type, severity) for a decoded record."""
+    """Return (finding_type, severity) for a decoded record.
+
+    rtl_433 marks tyre sensors with a "type":"TPMS" field (the model is the
+    vehicle/maker, e.g. "Toyota"/"Schrader"), so TPMS is detected on `type`, not
+    the model name.
+    """
     model = str(rec.get("model", ""))
-    if _TPMS_HINT.lower() in model.lower() or any(k in rec for k in _SENSOR_FIELDS):
+    is_tpms = str(rec.get("type", "")).upper() == "TPMS"
+    if is_tpms or any(k in rec for k in _SENSOR_FIELDS):
         return "subghz_sensor_cleartext", "medium"
     if _model_matches(model, _ROLLING_CODE_MODELS):
         return "subghz_rolling_code", "info"
@@ -172,7 +185,10 @@ def _capture(device: str, freqs: list[int], dwell: int) -> list[dict]:
     """
     records: list[dict] = []
     for freq in freqs:
-        cmd = [TOOL, "-F", "json", "-d", str(device), "-f", f"{freq}M"]
+        # -M level adds freq/rssi/snr/mod to each record (absent otherwise);
+        # -M time:iso:utc gives an unambiguous timestamp. -F json goes to stdout.
+        cmd = [TOOL, "-F", "json", "-M", "level", "-M", "time:iso:utc",
+               "-d", str(device), "-f", f"{freq}M"]
         log.info(f"[S27] rtl_433 on {freq} MHz for {dwell}s ...")
         try:
             proc = subprocess.Popen(

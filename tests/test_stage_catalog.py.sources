@@ -1,0 +1,7 @@
+Sources:
+the stage catalogue contains exactly stages 1..30 | core/stage_catalog.py:60
+opt_in_stages() are the stages whose mode ends with '*' | core/stage_catalog.py:48
+the opt-in set equals morpho._OPT_IN_STAGES {4,6,9,16,17,18,19,20,22,24,26,27,28,29,30} | morpho.py:272
+by_group preserves catalogue order and lists every stage once | core/stage_catalog.py:91
+banner_groups emits (num2, label, mode, note) rows with zero-padded number | core/stage_catalog.py:111
+default_checked is False for opt-in/off-by-default stages (3 off, 1 on, 27 off) | core/stage_catalog.py:40

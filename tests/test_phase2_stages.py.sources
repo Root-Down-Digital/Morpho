@@ -1,5 +1,10 @@
 Sources:
 rtl_433 -F json emits one JSON object per decoded transmission, with a "model" field | https://triq.org/rtl_433/
+rtl_433 verbatim json lines (Generic-Remote, Nexus-TH, Toyota TPMS, X10-Security) and that freq/rssi/mod need -M level | https://github.com/merbanan/rtl_433_tests
+rtl_433 fixed-code family decodes as model "Generic-Remote"; TPMS marked by type field not model; rolling = Secplus/Microchip-HCS | https://github.com/merbanan/rtl_433
+Proxmark EM410x prints "EM 410x ID <hex>" and "Valid EM410x ID found!"; autopwn key table is Sec|Blk|keyA|res|keyB|res; ERR to stderr | https://github.com/RfidResearchGroup/proxmark3
+Proxmark MIFARE default keys dictionary (FFFFFFFFFFFF, A0A1A2A3A4A5, ...) | https://raw.githubusercontent.com/RfidResearchGroup/proxmark3/master/client/dictionaries/mfc_default_keys.dic
+Sniffle has no duration flag (stop via SIGINT), writes DLT 256, scapy BTLE_RF/BTLE, class BTLE_CONNECT_REQ, LL_ENC_REQ=BTLE_CTRL opcode 0x03 | https://github.com/nccgroup/Sniffle
 s27 parse_line returns the dict only for JSON objects that have a "model" key | stages/s27_rtl433.py:72
 s27 classify maps fixed-code encoder models (PT2262/EV1527/...) to subghz_fixed_code critical | stages/s27_rtl433.py:97
 s27 classify maps telemetry fields (temperature_C/humidity/TPMS) to subghz_sensor_cleartext medium | stages/s27_rtl433.py:97

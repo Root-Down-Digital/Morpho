@@ -9,6 +9,7 @@ from textual.widgets import Button, Checkbox, Input, Label, Static
 from textual.containers import Grid, Horizontal, Vertical, ScrollableContainer
 
 import config
+from core import stage_catalog
 
 
 # ── BBS art header (shown at top of launch form) ──────────────────────────────
@@ -22,35 +23,16 @@ _BBS_ART = """\
 ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝  ╚═╝ ╚═════╝ 
 """
 
-# All stages: (number, label, is_opt_in)
-_ALL_STAGES: list[tuple[int, str, bool]] = [
-    (1,  "S01 env mapping",      False),
-    (2,  "S02 conn intel",       False),
-    (3,  "S03 identity clone",   True),
-    (4,  "S04 reactive jam",     True),
-    (5,  "S05 gatt enum+shell",  False),
-    (6,  "S06 mitm proxy",       True),
-    (7,  "S07 gatt fuzzer",      False),
-    (8,  "S08 semantic poc",     False),
-    (9,  "S09 inject",           True),
-    (10, "S10 unifying",         False),
-    (11, "S11 zigbee",           False),
-    (12, "S12 phy 2.4GHz",       False),
-    (13, "S13 smp pairing",      False),
-    (14, "S14 esb scan",         False),
-    (15, "S15 lorawan",          False),
-    (16, "S16 l2cap",            True),
-    (17, "S17 sub-ghz",          True),
-    (18, "S18 esb prx/ptx",      True),
-    (19, "S19 unifying api",     True),
-    (20, "S20 ble hijacker",     True),
-    (21, "S21 br/edr",           False),
-    (22, "S22 rf4ce",            True),
-    (23, "S23 raw 802.15.4",     False),
-    (24, "S24 mousejack hid",    True),
-    (25, "S25 subghz survey",    False),
-    (26, "S26 subghz capture",   True),
-]
+# The stage list comes from the single catalogue (core/stage_catalog) so the TUI
+# and CLI can never drift — every stage, including the extended-hardware ones, is
+# shown automatically.
+
+
+def _stage_label(meta: stage_catalog.StageMeta) -> str:
+    """Checkbox label: '*S27 rtl_433 protocol decode  (passive, [sdr])'."""
+    marker = "*" if meta.opt_in else " "
+    extra = meta.mode + (f", {meta.note}" if meta.note else "")
+    return f"{marker}S{meta.num:02d} {meta.label}  ({extra})"
 
 
 @dataclass
@@ -124,26 +106,34 @@ class LaunchScreen(Screen):
                 yield Label("Scan Duration (seconds):")
                 yield Input(value=_duration, id="inp-duration")
 
-                yield Static("Stages  (* = opt-in, unchecked by default)", classes="launch-section-label")
-                with Grid(classes="stage-grid"):
-                    for num, label, opt_in in _ALL_STAGES:
-                        marker = "*" if opt_in else " "
-                        unsupported = (
-                            self._supported_stages is not None
-                            and num not in self._supported_stages
-                        )
-                        if unsupported:
-                            checked = False
-                        elif _forced_stages:
-                            checked = num in _forced_stages
-                        else:
-                            checked = not opt_in
-                        yield Checkbox(
-                            f"{marker}{label}",
-                            value=checked,
-                            id=f"cb-{num}",
-                            disabled=unsupported,
-                        )
+                yield Static(
+                    "Stages  (* = opt-in · grouped by protocol · dimmed = hardware not detected)",
+                    classes="launch-section-label",
+                )
+                with Horizontal(classes="stage-actions"):
+                    yield Button("Recommended", id="btn-recommended", classes="stage-action")
+                    yield Button("All", id="btn-all", classes="stage-action")
+                    yield Button("None", id="btn-none", classes="stage-action")
+                for group_title, members in stage_catalog.by_group():
+                    yield Static(group_title, classes="stage-group-label")
+                    with Grid(classes="stage-grid"):
+                        for meta in members:
+                            unsupported = (
+                                self._supported_stages is not None
+                                and meta.num not in self._supported_stages
+                            )
+                            if unsupported:
+                                checked = False
+                            elif _forced_stages:
+                                checked = meta.num in _forced_stages
+                            else:
+                                checked = meta.default_checked
+                            yield Checkbox(
+                                _stage_label(meta),
+                                value=checked,
+                                id=f"cb-{meta.num}",
+                                disabled=unsupported,
+                            )
 
                 yield Checkbox(
                     "Disable active gates (--no-gate)",
@@ -155,9 +145,27 @@ class LaunchScreen(Screen):
                 yield Button(_lbl, id="btn-launch")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id != "btn-launch":
-            return
-        self.post_message(self.Launched(self._collect_config()))
+        bid = event.button.id
+        if bid == "btn-launch":
+            self.post_message(self.Launched(self._collect_config()))
+        elif bid in ("btn-recommended", "btn-all", "btn-none"):
+            self._bulk_set(bid)
+
+    def _bulk_set(self, which: str) -> None:
+        """Check/uncheck stage boxes in bulk; never touches disabled (unsupported)."""
+        for meta in stage_catalog.CATALOG:
+            try:
+                cb = self.query_one(f"#cb-{meta.num}", Checkbox)
+            except Exception:
+                continue
+            if cb.disabled:
+                continue
+            if which == "btn-all":
+                cb.value = True
+            elif which == "btn-none":
+                cb.value = False
+            else:  # recommended = catalogue defaults (non-opt-in)
+                cb.value = meta.default_checked
 
     def _collect_config(self) -> LaunchConfig:
         def _inp(id_: str) -> str:
@@ -167,9 +175,9 @@ class LaunchScreen(Screen):
             return self.query_one(f"#{id_}", Checkbox).value
 
         stages: set[int] = set()
-        for num, _, _ in _ALL_STAGES:
-            if _cb(f"cb-{num}"):
-                stages.add(num)
+        for meta in stage_catalog.CATALOG:
+            if _cb(f"cb-{meta.num}"):
+                stages.add(meta.num)
 
         try:
             duration = int(_inp("inp-duration"))

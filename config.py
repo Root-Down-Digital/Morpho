@@ -142,9 +142,9 @@ UBERTOOTH_INTERFACE: str | None = None   # ubertooth0 if available
 PYTHON_BIN = sys.executable or "python3"
 
 # Stage 27 — RTL-SDR Sub-GHz Protocol Decode (rtl_433)
-RTL433_DEVICE     = "0"                         # RTL-SDR device index/serial for -d
-RTL433_FREQS: list[int] = [315, 433, 868, 915]  # MHz centers to hop through
-RTL433_DWELL_SECS = 30                          # seconds per frequency
+RTL433_DEVICE     = "0"                                  # RTL-SDR device index/serial for -d
+RTL433_FREQS: list[float] = [315.0, 433.92, 868.0, 915.0]  # MHz band centers to hop
+RTL433_DWELL_SECS = 30                                   # seconds per frequency
 
 # Stage 28 — Sniffle (TI CC1352) BLE sniffing
 SNIFFLE_RECEIVER: str | None = None  # full path to Sniffle's sniff_receiver.py; None = search PATH

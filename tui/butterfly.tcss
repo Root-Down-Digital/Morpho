@@ -134,6 +134,34 @@ LaunchScreen {
     background: #0a0a0f;
 }
 
+.stage-grid > Checkbox:disabled {
+    color: #2a3040;
+}
+
+.stage-group-label {
+    color: #2080b0;
+    text-style: bold;
+    margin-top: 1;
+}
+
+.stage-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+.stage-action {
+    background: #0a0a0f;
+    border: solid #1a4060;
+    color: #90d0ff;
+    width: auto;
+    margin-right: 1;
+}
+
+.stage-action:hover {
+    background: #071520;
+    border: solid #40a0d0;
+}
+
 #btn-launch {
     background: #0a0a0f;
     border: solid #2080b0;

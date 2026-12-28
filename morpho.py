@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from core.dongle import WhadDongle, HardwareMap, DongleCaps, detect_hardware
 from core.db import init_db, upsert_engagement
+from core import stage_catalog
 from core.logger import (
     get_logger, stage_banner, stage_finished, finish_current_stage,
     active_gate, select_targets, prompt_line, install_tui,
@@ -30,60 +31,9 @@ def _lj(s: str, n: int) -> str:
     return s[:n].ljust(n)
 
 
-_STAGE_GROUPS: list[tuple[str, list[tuple[str, str, str, str]]]] = [
-    ("BLE  ·  uart0 / nRF52840", [
-        ("01", "environment mapping",      "passive",  ""),
-        ("02", "connection intelligence",  "passive",  ""),
-        ("03", "identity cloning",         "active",   ""),
-        ("04", "reactive jamming",         "active*",  ""),
-        ("05", "gatt enum + shell",        "active",   ""),
-        ("06", "mitm proxy",               "active*",  ""),
-        ("07", "gatt write fuzzer",        "active",   ""),
-        ("08", "semantic poc",             "active",   ""),
-        ("09", "packet injection",         "active*",  ""),
-        ("13", "smp pairing scan",         "active",   ""),
-        ("16", "l2cap coc",                "active*",  ""),
-        ("20", "ble connection hijacker",  "active*",  ""),
-    ]),
-    ("802.15.4  ·  uart0 / nRF52840", [
-        ("11", "zigbee recon",             "passive",  ""),
-        ("12", "phy ism survey (2.4GHz)",  "passive",  ""),
-        ("23", "raw 802.15.4 survey",      "passive",  "[+s11]"),
-    ]),
-    ("ESB / UNIFYING  ·  rfstorm0  →  uart0 fallback", [
-        ("10", "unifying / mousejack",     "active",   ""),
-        ("14", "esb raw scan",             "passive",  ""),
-        ("18", "esb prx/ptx",              "active*",  ""),
-        ("19", "unifying python api",      "active*",  ""),
-        ("22", "rf4ce recon",              "passive*", ""),
-    ]),
-    ("LORAWAN  ·  external LoRa radio", [
-        ("15", "lorawan recon",            "passive",  ""),
-    ]),
-    ("SUB-GHz  ·  yardstickone0 / rfcat", [
-        ("17", "sub-ghz phy survey",       "passive*", ""),
-        ("25", "sub-ghz spectrum survey",  "passive",  "[rfcat]"),
-        ("26", "sub-ghz capture+replay",   "active*",  "[rfcat]"),
-    ]),
-    ("2.4 GHz HID  ·  nRF Research Firmware dongle", [
-        ("24", "mousejack hid recon",      "active*",  ""),
-    ]),
-    ("BLUETOOTH CLASSIC  ·  hci / ubertooth0", [
-        ("21", "br/edr scout",             "passive",  ""),
-    ]),
-    ("SUB-GHz DECODE  ·  RTL-SDR / rtl_433", [
-        ("27", "rtl_433 protocol decode",  "passive*", "[sdr]"),
-    ]),
-    ("BLE SNIFFER  ·  CC1352 / Sniffle", [
-        ("28", "sniffle ble sniff",        "passive*", "[cc1352]"),
-    ]),
-    ("BR/EDR PoC  ·  ESP32 / BrakTooth", [
-        ("29", "braktooth poc runner",     "active*",  "[esp32]"),
-    ]),
-    ("NFC / RFID  ·  Proxmark3", [
-        ("30", "proxmark nfc/rfid",        "active*",  "[pm3]"),
-    ]),
-]
+# Built from the single stage catalogue so the CLI banner and the TUI launch
+# form can never drift apart.
+_STAGE_GROUPS: list[tuple[str, list[tuple[str, str, str, str]]]] = stage_catalog.banner_groups()
 
 
 def _render_stage_box(title: str, rows: list[tuple[str, str, str, str]]) -> list[str]:

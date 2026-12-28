@@ -40,15 +40,21 @@ log = get_logger("s30_proxmark")
 _CLIENTS = ("pm3", "proxmark3")
 
 # 125 kHz fixed-ID technologies — cloneable onto a T55xx/blank.
+# Wording matched against current Iceman/RRG client output (PrintAndLogEx format
+# strings): "Valid EM410x ID found!", the ID line "EM 410x ID <hex>" (space, no
+# colon) and "Unique TAG ID : <hex>"; "Valid HID Prox ID found!".
 _LF_FIXED = (
-    (re.compile(r"EM4100|EM410x", re.I), "EM410x"),
+    (re.compile(r"EM\s?410x|EM4100", re.I), "EM410x"),
     (re.compile(r"HID\s*Prox", re.I), "HID Prox"),
     (re.compile(r"Indala", re.I), "Indala"),
     (re.compile(r"\bAWID\b", re.I), "AWID"),
     (re.compile(r"\bioProx\b", re.I), "ioProx"),
     (re.compile(r"\bParadox\b", re.I), "Paradox"),
 )
-_LF_ID = re.compile(r"(?:EM410x ID|ID found|Prox ID|Indala.*?Raw)\D*([0-9A-Fa-f]{6,})")
+_LF_ID = re.compile(
+    r"(?:EM\s?410x ID|Unique TAG ID|Prox ID|Indala.*?Raw)\s*:?\s*([0-9A-Fa-f]{6,})",
+    re.I,
+)
 
 
 def client_available() -> str | None:
@@ -84,20 +90,32 @@ def parse_hf_search(text: str) -> dict | None:
     return None
 
 
+# Common MIFARE Classic default keys (subset of the client's mfc_default_keys.dic).
+_MFC_DEFAULT_KEYS = frozenset({
+    "FFFFFFFFFFFF", "000000000000", "A0A1A2A3A4A5", "A5A4A3A2A1A0",
+    "89ECA97F8C2A", "D3F7D3F7D3F7", "1A2B3C4D5E6F", "4D3A99C351DD",
+    "AABBCCDDEEFF", "B0B1B2B3B4B5",
+})
+
+
 def parse_autopwn(text: str) -> dict:
     """Parse `hf mf autopwn` output.
 
-    Returns {keys_found, default_key_used, crypto1_cracked, dumped}.
+    The Iceman/RRG client prints a key table whose rows are
+    ` Sec | Blk | keyA | res | keyB | res` with 12-hex keys and "------------"
+    for unknown keys, plus "--- Enter {darkside,nested,hardnested,static nested}
+    key recovery mode ---" banners and "dumped to"/"Saved ... binary file" lines.
+    Returns {keys_found, default_key_used, crypto1_cracked, dumped, keys}.
     """
-    # key lines look like: "[+]  0 | A | FFFFFFFFFFFF | 1" (sector|type|key|res)
-    key_rows = re.findall(r"\|\s*([AB])\s*\|\s*([0-9A-Fa-f]{12})\s*\|", text)
-    default_keys = {"FFFFFFFFFFFF", "A0A1A2A3A4A5", "D3F7D3F7D3F7",
-                    "000000000000", "B0B1B2B3B4B5", "4D3A99C351DD",
-                    "1A982C7E459A", "AABBCCDDEEFF"}
-    found = {k.upper() for _, k in key_rows}
-    default_used = bool(found & default_keys)
+    # 12-hex keys anywhere in the output (table rows and "found valid key [ ]").
+    # \b boundaries stop a 14-hex UID from yielding a spurious 12-hex match.
+    found = {m.upper() for m in re.findall(r"\b[0-9A-Fa-f]{12}\b", text)}
+    default_used = bool(found & _MFC_DEFAULT_KEYS)
+    # Crypto1 cracking = a recovery-mode banner AND at least one key found.
     crypto1 = bool(re.search(r"darkside|nested|hardnested", text, re.I)) and bool(found)
-    dumped = bool(re.search(r"Dump(?:ed|ing)?\b|saved to|bin|\.eml", text, re.I))
+    dumped = bool(re.search(
+        r"dumped to|Saved\s+\d+\s+bytes to binary file|Saved to json file",
+        text, re.I))
     return {
         "keys_found": len(found),
         "default_key_used": default_used,
@@ -166,13 +184,17 @@ def findings_from_scan(lf: dict | None, hf: dict | None, pwn: dict | None,
 
 
 def _pm3(client: str, command: str, timeout: int) -> str:
-    """Run one pm3 client command and return its stdout. UNVERIFIED on hardware."""
+    """Run one pm3 client command and return its output. UNVERIFIED on hardware.
+
+    `proxmark3 <port> -c "<cmd>"` / `pm3 -c` runs one command and quits. ERR-level
+    lines go to stderr, everything else to stdout, so both streams are merged.
+    """
     try:
         res = subprocess.run(
             [client, "-c", command],
             capture_output=True, text=True, timeout=timeout,
         )
-        return res.stdout
+        return (res.stdout or "") + (res.stderr or "")
     except subprocess.TimeoutExpired:
         log.warning(f"[S30] '{command}' timed out")
         return ""
