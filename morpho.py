@@ -71,6 +71,18 @@ _STAGE_GROUPS: list[tuple[str, list[tuple[str, str, str, str]]]] = [
     ("BLUETOOTH CLASSIC  ·  hci / ubertooth0", [
         ("21", "br/edr scout",             "passive",  ""),
     ]),
+    ("SUB-GHz DECODE  ·  RTL-SDR / rtl_433", [
+        ("27", "rtl_433 protocol decode",  "passive*", "[sdr]"),
+    ]),
+    ("BLE SNIFFER  ·  CC1352 / Sniffle", [
+        ("28", "sniffle ble sniff",        "passive*", "[cc1352]"),
+    ]),
+    ("BR/EDR PoC  ·  ESP32 / BrakTooth", [
+        ("29", "braktooth poc runner",     "active*",  "[esp32]"),
+    ]),
+    ("NFC / RFID  ·  Proxmark3", [
+        ("30", "proxmark nfc/rfid",        "active*",  "[pm3]"),
+    ]),
 ]
 
 
@@ -101,7 +113,7 @@ def _help_text() -> str:
         f"  ║{'':62}║",
         f"  ║{wave}║",
         f"  ║{'':62}║",
-        f"  ║{'wireless multi-protocol red team  ·  26 stages':^62}║",
+        f"  ║{'wireless multi-protocol red team  ·  30 stages':^62}║",
         f"  ║{'':62}║",
         f"  ╚{eq}╝",
         "",
@@ -269,7 +281,7 @@ def _parse_args() -> argparse.Namespace:
 
 # Stages that require explicit operator opt-in (never auto-selected).
 # Each still prompts via active-gate when it runs.
-_OPT_IN_STAGES: frozenset[int] = frozenset({4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26})
+_OPT_IN_STAGES: frozenset[int] = frozenset({4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30})
 
 
 def _apply_args(args: argparse.Namespace) -> None:
@@ -1075,6 +1087,44 @@ def run_stages(cfg: "LaunchConfig", bridge: "PromptBridge") -> None:
                 stage_banner(26, "Sub-GHz Capture & Replay (rfcat)", passive=False)
                 s26_subghz_capture.run(hw.phy_dongle, eng_id)
 
+        if 27 in stages_requested:
+            from stages import s27_rtl433
+
+            stage_banner(27, "RTL-SDR Sub-GHz Protocol Decode (rtl_433)", passive=True)
+            s27_rtl433.run(eng_id)
+
+        if 28 in stages_requested:
+            from stages import s28_sniffle
+
+            stage_banner(28, "Sniffle BLE Sniffing (CC1352)", passive=True)
+            s28_sniffle.run(eng_id)
+
+        if 29 in stages_requested:
+            from stages import s29_braktooth
+
+            stage_banner(29, "BrakTooth BR/EDR PoC Runner (ESP32)", passive=False)
+            _bt_target = config.BRAKTOOTH_TARGET or (
+                config.TARGET_FILTER[0] if config.TARGET_FILTER else None
+            )
+            if not config.ACTIVE_GATE or active_gate(
+                29,
+                f"BrakTooth sends malformed BR/EDR packets to "
+                f"{_bt_target or 'the configured target'} and may crash it. "
+                "Authorized targets only.",
+            ):
+                s29_braktooth.run(eng_id, target=_bt_target)
+
+        if 30 in stages_requested:
+            from stages import s30_proxmark
+
+            stage_banner(30, "Proxmark3 NFC / RFID Assessment", passive=False)
+            if not config.ACTIVE_GATE or active_gate(
+                30,
+                "Proxmark will read and test a presented card/badge. "
+                "Use only cards you are authorized to assess.",
+            ):
+                s30_proxmark.run(eng_id)
+
     except KeyboardInterrupt:
         log.info("Run aborted by user.")
         finish_current_stage(error=True)
@@ -1211,7 +1261,7 @@ def _offline_supported_stages(
         mousejack_dongle=object() if mousejack_present else None,     # type: ignore[arg-type]
     )
     # Filter the complete stage set to what this hardware can actually run.
-    all_stages: set[int] = set(range(1, 27))
+    all_stages: set[int] = set(range(1, 31))
     return _filter_unsupported_stages(all_stages, fake_hw)  # type: ignore[arg-type]
 
 

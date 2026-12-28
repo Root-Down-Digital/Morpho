@@ -93,12 +93,24 @@ _CONFIRMED: frozenset[str] = frozenset({
     "subghz_capture_replay",
     # observed-on-air plaintext
     "plaintext_data",
+    # Sub-GHz decode (S27, rtl_433) — telemetry read in the clear
+    "subghz_sensor_cleartext",
+    # Sniffle BLE sniff (S28) — capture actually performed
+    "ble_connection_sniffed", "ble_plaintext_sniffed", "ble_sniffle_pairing_captured",
+    # BrakTooth (S29) — crash/DoS demonstrated against the target
+    "braktooth_crash",
+    # Proxmark NFC/RFID (S30) — key accepted / crypto cracked / card cloneable
+    "nfc_default_key", "nfc_crypto1_cracked", "rfid_cloneable",
 })
 
 # likely: strong signal, exploit not executed.
 _LIKELY: frozenset[str] = frozenset({
     "ble_hijack_attempted", "lorawan_replay_attempted", "lorawan_fcnt_anomaly",
     "zigbee_enddevice_rejected",
+    # Sub-GHz decode (S27) — fixed-code identified from the air; replay not run
+    "subghz_fixed_code",
+    # BrakTooth (S29) — probe sent, no crash confirmed
+    "braktooth_anomaly", "braktooth_attempted",
 })
 
 # potential: presence / heuristic match only — needs triage.
@@ -112,6 +124,10 @@ _POTENTIAL: frozenset[str] = frozenset({
     "dot15d4_devices_enumerated", "dot15d4_pan_discovered",
     "phy_rf_activity", "phy_subghz_rf_activity", "phy_subghz_ook_activity",
     "subghz_survey_rf_activity", "lora_traffic_detected",
+    # Sub-GHz decode (S27) — device/protocol decoded, no weakness demonstrated
+    "subghz_device_decoded", "subghz_rolling_code",
+    # Proxmark (S30) — a card was seen but not yet attacked
+    "nfc_card_detected",
 })
 
 
@@ -187,6 +203,19 @@ _CWE_BY_TYPE: dict[str, str] = {
     "gatt_fuzz": "CWE-787",
     # Semantic PoC writes (unauthenticated state change)
     "gatt_poc": "CWE-306",
+    # Sub-GHz decode (S27)
+    "subghz_fixed_code": "CWE-294",         # capture-replay of a static code
+    "subghz_sensor_cleartext": "CWE-319",   # telemetry sent in the clear
+    # Sniffle BLE sniff (S28)
+    "ble_plaintext_sniffed": "CWE-319",
+    "ble_sniffle_pairing_captured": "CWE-522",
+    # BrakTooth (S29)
+    "braktooth_crash": "CWE-400",           # uncontrolled resource consumption / DoS
+    "braktooth_anomaly": "CWE-20",
+    # Proxmark NFC/RFID (S30)
+    "nfc_default_key": "CWE-1392",          # use of default credentials
+    "nfc_crypto1_cracked": "CWE-327",       # broken/risky crypto (Crypto1)
+    "rfid_cloneable": "CWE-294",            # capture-replay / credential cloning
 }
 
 # CVE-specific CWE overrides (buffer-overflow CVE families, etc.)

@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 INTERFACE = "uart0"
@@ -136,6 +137,29 @@ PHY_SUBGHZ_INTERFACE: str | None = None  # yardstickone0 if available
 UBERTOOTH_INTERFACE: str | None = None   # ubertooth0 if available
 # MouseJack dongle auto-detection uses PyUSB VID/PID — no interface string needed.
 # Set MOUSEJACK_USB_IDX above if multiple nRF Research Firmware dongles are present.
+
+# Interpreter used to launch helper Python tools (Sniffle receiver, etc.)
+PYTHON_BIN = sys.executable or "python3"
+
+# Stage 27 — RTL-SDR Sub-GHz Protocol Decode (rtl_433)
+RTL433_DEVICE     = "0"                         # RTL-SDR device index/serial for -d
+RTL433_FREQS: list[int] = [315, 433, 868, 915]  # MHz centers to hop through
+RTL433_DWELL_SECS = 30                          # seconds per frequency
+
+# Stage 28 — Sniffle (TI CC1352) BLE sniffing
+SNIFFLE_RECEIVER: str | None = None  # full path to Sniffle's sniff_receiver.py; None = search PATH
+SNIFFLE_DEVICE   = "/dev/ttyACM0"    # serial port of the CC1352 running Sniffle
+SNIFFLE_CAPTURE_SECS = 60            # capture window
+
+# Stage 29 — BrakTooth BR/EDR PoC runner (ESP32)
+BRAKTOOTH_BIN: str | None = None      # path/name of the BrakTooth host binary; None = search "braktooth"
+BRAKTOOTH_TARGET: str | None = None   # authorised target BD address (required to run)
+BRAKTOOTH_TIMEOUT = 120               # seconds for the PoC suite
+
+# Stage 30 — Proxmark3 NFC / RFID assessment
+PROXMARK_AUTOPWN         = True   # attempt MIFARE Classic key recovery when seen
+PROXMARK_CMD_TIMEOUT     = 30     # seconds per identify command
+PROXMARK_AUTOPWN_TIMEOUT = 300    # seconds for hf mf autopwn (can be slow)
 
 HIGH_VALUE_PATTERNS = [
     r"lock",

@@ -60,6 +60,22 @@ Morpho walks a known practical attack surface across short-range RF protocols; p
 
 ## Quick Start
 
+**Fastest path — one script does the whole setup** (venv, Python deps, and every
+host tool including the Phase 2 radios: rtl_433, URH, Proxmark3 client, esptool,
+KillerBee, and source clones of Sniffle and BrakTooth). It is idempotent and
+safe to re-run:
+
+```bash
+git clone https://github.com/lukeswitz/Morpho.git
+cd Morpho
+./scripts/install.sh          # full setup;  --core for WHAD/BLE only
+```
+
+It prints the per-board firmware-flash steps it cannot do for you (those need the
+hardware connected). See [docs/HARDWARE.md](docs/HARDWARE.md) for the detail.
+
+Manual install if you prefer:
+
 ```bash
 # 1. Clone and install
 git clone https://github.com/lukeswitz/Morpho.git
@@ -109,6 +125,10 @@ Both are optional — classification still works from name patterns and service 
 | RfStorm (nRF24L01+) | `rfstorm0` | ESB sniffer (all-channel), Logitech Unifying |
 | YARD Stick One | `yardstickone0` | Sub-GHz PHY (300–928 MHz) |
 | Ubertooth One | `ubertooth0` | Passive BLE sniff (supplements S1/S2) |
+| RTL-SDR (RTL2832U) | USB (`rtl_433`) | Sub-GHz **protocol decode** — S27 (rtl_433/URH) |
+| TI CC1352 / CC26x2 ([Sniffle](https://github.com/nccgroup/Sniffle)) | serial | BLE sniffing with reliable connection-following — S28 |
+| ESP32 (BrakTooth attacker fw) | USB | BR/EDR BrakTooth PoC runner — S29 (needs a target) |
+| Proxmark3 (RDV4 / Easy) | USB (`pm3`) | NFC/RFID badge assessment — S30 |
 
 All devices are **auto-detected** from `whadup` at startup. Stages route to the best available hardware automatically. **The framework runs with any subset of hardware** — missing devices produce warnings and skip relevant stages rather than aborting.
 
@@ -270,6 +290,24 @@ _(hcitool / Ubertooth One)_
 |---|------|------|-------------|
 | 21 | BR/EDR Scout | Passive/Active | `hcitool inquiry` discovers BR/EDR devices. `sdptool browse` enumerates services; flags risky profiles (SPP, OBEX Push/FTP, BNEP/PAN). Ubertooth passive piconet sniff via `ubertooth-br`/`ubertooth-rx`. Auto-selected when HCI adapter or Ubertooth is present. |
 
+### Extended Hardware Stages (opt-in)
+
+_These stages need extra hardware beyond the core WHAD dongles. Each self-skips
+with a warning if its tool/board is absent. All are opt-in — include them in
+`--stages` or use `--opt-in`._
+
+| # | Name | Mode | Hardware | What it does |
+|---|------|------|----------|-------------|
+| 27 | RTL-SDR Sub-GHz Decode | Passive | RTL-SDR + `rtl_433` | Hops 315/433/868/915 MHz and **decodes** protocols (not just energy). Flags fixed-code OOK remotes as replayable, rolling-code as recorded-only, and sensor/TPMS telemetry sent in the clear. |
+| 28 | Sniffle BLE Sniffing | Passive | TI CC1352 + Sniffle fw | Captures BLE to PCAP with reliable connection-following. Reports connections followed, pairing/encryption setup captured, and any plaintext data PDUs. Strengthens S2 and the S20 hijack. |
+| 29 | BrakTooth PoC Runner | **Active** | ESP32 + BrakTooth fw | Runs the public BrakTooth BR/EDR PoC suite against an **authorised target only** and reports whether it crashed or misbehaved — proving the CVE family rather than assuming it. Requires `config.BRAKTOOTH_TARGET` or `--target`. |
+| 30 | Proxmark3 NFC/RFID | **Active** | Proxmark3 + `pm3` | Identifies a presented card. Flags 125 kHz fixed-ID tags (EM410x/HID Prox) as cloneable, and MIFARE Classic cards with default keys or recoverable Crypto1 keys. |
+
+> [!NOTE]
+> Stages 27–30 are new and their live-RF paths are pending on-air verification on
+> the bench. The parsing and classification logic is unit-tested; see
+> [docs/HARDWARE.md](docs/HARDWARE.md) and `docs/TODO.md`.
+
 ### GATT Shell
 
 Available after Stage 5 enumeration or a Stage 20 hijack.
@@ -311,9 +349,9 @@ When `--stages auto` (default), hardware capabilities determine the stage list:
 | `can_lorawan` | 15 |
 | YardStickOne detected | 17 |
 | HCI adapter or Ubertooth detected | 21 |
-| `--opt-in` flag | + 4, 6, 9, 16, 17, 18, 19, 20, 22 |
+| `--opt-in` flag | + 4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30 |
 
-**Opt-in stages (4, 6, 9, 16, 17, 18, 19, 20, 22) are never auto-selected.** Use `--opt-in` or include them explicitly in `--stages`.
+**Opt-in stages (4, 6, 9, 16, 17, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30) are never auto-selected.** Use `--opt-in` or include them explicitly in `--stages`. Stages 27–30 need extra hardware (RTL-SDR, CC1352, ESP32, Proxmark3) and self-skip if their tool is missing.
 
 Full hardware example:
 ```
@@ -437,8 +475,31 @@ Edit [`config.py`](config.py) to change defaults. CLI flags override config at r
 | `rf4ce_pairing_frame` | high | 22 |
 | `dot15d4_rf_activity` | info | 23 |
 | `dot15d4_protocol_classified` | info | 23 |
+| `subghz_device_decoded` | info | 27 |
+| `subghz_rolling_code` | info | 27 |
+| `subghz_fixed_code` | critical | 27 |
+| `subghz_sensor_cleartext` | medium | 27 |
+| `ble_connection_sniffed` | info | 28 |
+| `ble_sniffle_pairing_captured` | high | 28 |
+| `ble_plaintext_sniffed` | high | 28 |
+| `braktooth_crash` | high | 29 |
+| `braktooth_anomaly` | medium | 29 |
+| `braktooth_attempted` | info | 29 |
+| `nfc_card_detected` | info | 30 |
+| `rfid_cloneable` | critical | 30 |
+| `nfc_default_key` | high | 30 |
+| `nfc_crypto1_cracked` | high | 30 |
 
 </details>
+
+Every finding in the Markdown, JSON, and SARIF reports now also carries a
+**confidence** (confirmed / likely / potential), a **CWE**, and a **CVSS v3.1**
+figure. Confidence is reported separately from severity: *confirmed* means an
+action was demonstrated or material captured on the air; *potential* means a
+vulnerable-looking service was seen but not actively proven (triage these before
+prioritising). CVSS marked *(nominal)* is the band midpoint from the qualitative
+severity — for findings with a CVE, the linked NVD entry is the authoritative
+score.
 
 ---
 

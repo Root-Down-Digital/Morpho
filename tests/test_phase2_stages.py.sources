@@ -1,0 +1,16 @@
+Sources:
+rtl_433 -F json emits one JSON object per decoded transmission, with a "model" field | https://triq.org/rtl_433/
+s27 parse_line returns the dict only for JSON objects that have a "model" key | stages/s27_rtl433.py:72
+s27 classify maps fixed-code encoder models (PT2262/EV1527/...) to subghz_fixed_code critical | stages/s27_rtl433.py:97
+s27 classify maps telemetry fields (temperature_C/humidity/TPMS) to subghz_sensor_cleartext medium | stages/s27_rtl433.py:97
+s27 aggregate collapses records by device_key and counts repeats | stages/s27_rtl433.py:109
+s30 parse_lf_search extracts tech+id for EM410x/HID Prox fixed-ID tags | stages/s30_proxmark.py:61
+s30 parse_hf_search extracts tech+uid for MIFARE Classic | stages/s30_proxmark.py:70
+s30 parse_autopwn detects default keys, Crypto1 cracking and dump | stages/s30_proxmark.py:87
+s30 findings_from_scan builds rfid_cloneable/nfc_card_detected/nfc_default_key/nfc_crypto1_cracked | stages/s30_proxmark.py:110
+MIFARE Classic Crypto1 is broken and default transport key FFFFFFFFFFFF is well known | https://github.com/RfidResearchGroup/proxmark3
+s28 summarise reduces normalised events to connection/encryption/plaintext counts | stages/s28_sniffle.py:44
+s28 findings_from_summary emits connection/pairing/plaintext findings | stages/s28_sniffle.py:72
+s29 classify_outcome maps crash->braktooth_crash high, anomaly->medium, else info | stages/s29_braktooth.py:55
+s29 parse_output turns PoC lines into {poc,target,outcome} dicts | stages/s29_braktooth.py:64
+s29 findings_from_results builds braktooth_* findings | stages/s29_braktooth.py:88

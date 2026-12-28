@@ -18,3 +18,11 @@ stages/__init__.py
 findings.db
 
 .worktrees/
+
+.venv/
+
+tools/
+
+pcaps/
+
+*.sarif
